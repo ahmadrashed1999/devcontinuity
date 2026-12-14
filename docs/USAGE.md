@@ -94,6 +94,50 @@ Agents often say "done" when they are not. Every such claim becomes a task marke
 
 **Backups** creates a snapshot of the database and knowledge (optionally the full archive). It can encrypt with a passphrase and copy to a synced folder (Google Drive, OneDrive, Dropbox) or Cloudflare R2.
 
+## 9. The Virtual Office (optional)
+
+The **Virtual Office** turns the AI organization into a room you can walk through: an office floor
+where each desk is an employee with a role, its own rules, private files, tasks and chat, a meeting
+room that splits an idea into sub-tasks for the right people, and a **Waiting for you** area where
+you approve or edit the output before anything is executed.
+
+**Run it**
+
+```bash
+npm run dev        # or: npm run app  (UI + background sync)
+```
+
+Open **http://localhost:3210/office**.
+
+**Turn it on**
+
+1. **Settings → Features → AI organization** (the module is off by default; its pages are a 404
+   until it is on, and its data is kept when it is off).
+2. Add a Claude API key in **Settings → Providers**, or put `ANTHROPIC_API_KEY=...` in `.env`;
+   turn on AI in **Settings → AI** and test the connection. Employees call models through the
+   provider routes; other providers (OpenAI, Gemini, OpenRouter, local Ollama/LM Studio) work too.
+3. First visit: click **Create the office team** (or use **Organization → Create**). This adds the
+   office department and its eight employees; existing roles are never overwritten.
+
+**Use it**
+
+- Click a desk to open the employee: instructions and autonomy, private files (text only, 1 MB),
+  tasks with their real output, and chat. **Send to team as task** hands an idea to the CEO.
+- Click the **meeting room**, write an idea and send it: the CEO writes a plan and it appears in
+  **Waiting for you**. Approve it, ask for changes with a comment, or reject it.
+- After approval the plan becomes sub-tasks per employee, executed in the background; their output
+  appears grouped by employee in the meeting panel and in their Tasks tab.
+- **Waiting for you** shows every pending decision (plans, deliverables, merges) with approve /
+  revise / reject. Nothing is sent, published, paid for or merged without you.
+- **Rules** edits each employee's system prompt (keep the "external actions are owner decisions"
+  rule). **Library** collects every document and finished output. **Team chat** is answered by the
+  Office Manager, who names who should handle what.
+- The **2D / 3D** toggle is remembered per browser. 3D is loaded only when you switch to it; if the
+  browser has no WebGL, the 2D floor is shown with a notice.
+
+Employee files live in `data/office/<employee>/`. Deleting the office department or the module
+never deletes those files.
+
 ## Troubleshooting
 
 | Problem | Fix |

@@ -126,17 +126,21 @@ export async function getGitState(repoPath: string): Promise<GitState> {
   if (!fs.existsSync(repoPath)) return { ...base, error: 'The folder no longer exists on this machine.' };
   if (!fs.existsSync(path.join(repoPath, '.git'))) return { ...base, error: 'This folder is not a Git repository.' };
   try {
-    const status = await git(repoPath, ['status', '--porcelain=v1', '--branch', '--untracked-files=normal']);
+    // Independent read-only calls: run together, since each git spawn is slow on Windows.
+    const [status, log, wt, rem] = await Promise.all([
+      git(repoPath, ['status', '--porcelain=v1', '--branch', '--untracked-files=normal']),
+      git(repoPath, ['log', '-n', '25', LOG_FORMAT], { allowFail: true }),
+      git(repoPath, ['worktree', 'list', '--porcelain'], { allowFail: true }),
+      git(repoPath, ['remote', '-v'], { allowFail: true }),
+    ]);
     Object.assign(base, parseStatus(status.stdout), { isRepo: true });
     for (const c of base.changes) {
       if (c.kind in base.counts) (base.counts as Record<string, number>)[c.kind]++;
       if (c.staged) base.counts.staged++;
     }
     base.counts.total = base.changes.length;
-    const log = await git(repoPath, ['log', '-n', '25', LOG_FORMAT], { allowFail: true });
     base.recentCommits = log.code === 0 ? parseLog(log.stdout) : [];
     base.head = base.recentCommits[0];
-    const wt = await git(repoPath, ['worktree', 'list', '--porcelain'], { allowFail: true });
     if (wt.code === 0) {
       let cur: { path: string; branch?: string; head?: string } | undefined;
       for (const l of wt.stdout.split('\n')) {
@@ -147,7 +151,6 @@ export async function getGitState(repoPath: string): Promise<GitState> {
         else if (cur && l.startsWith('branch ')) cur.branch = l.slice(7).replace('refs/heads/', '');
       }
     }
-    const rem = await git(repoPath, ['remote', '-v'], { allowFail: true });
     if (rem.code === 0) {
       const seen = new Set<string>();
       for (const l of rem.stdout.split('\n')) {

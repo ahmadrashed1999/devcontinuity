@@ -4,6 +4,31 @@ All notable changes to DevContinuity are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Virtual Office** (`/office`, part of the optional AI organization module): a 2D top-down office
+  (switchable to 3D, loaded on demand) where every desk is an AI employee — Office Manager,
+  Accountant, Lead Generation, Content Writer, Designer, Video Editor, Ads Manager and File
+  Organizer — each with its own rules, private text files, tasks and chat thread. Adds a meeting
+  room that turns an idea into CEO-planned sub-tasks for the right employees, a **Waiting for you**
+  area (approve / revise / reject) built on the existing decision workflow, an org chart, a rules
+  editor, a document library and team chat. Employees produce documents only; sending, publishing,
+  paying and posting ads remain owner decisions.
+- `ChatThread.roleKey` (migration `20261120090000_office_chat_thread_role`) links a thread to one
+  employee (`team` and `meeting` are reserved keys).
+- Office data folder `data/office/<roleKey>/` for employee files, validated against path traversal
+  and limited to `.md`, `.txt`, `.csv`, `.json` up to 1 MB.
+- 3D office with React Three Fiber and drei (`three`, `@react-three/fiber` and
+  `@react-three/drei` pinned to exact versions); client-only dynamic import, so it never runs on the
+  server and its chunk is not downloaded until 3D is selected.
+
+### Changed
+
+- The default organization now seeds an eighteenth department, **Virtual Office**, with eight roles.
+  The existing `tests/org.test.ts` seed-count expectation was updated from 17 to 18.
+
 ## [2.1.1] - 2026-11-19
 
 The first release published to npm.

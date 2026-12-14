@@ -10,7 +10,7 @@ export function dataDir(): string {
   return path.resolve(dir);
 }
 
-export type DataSubdir = 'archives' | 'exports' | 'handoffs' | 'knowledge' | 'backups' | 'tmp' | 'uploads' | 'pre-restore' | 'worktrees' | 'logs' | 'runs' | 'live';
+export type DataSubdir = 'archives' | 'exports' | 'handoffs' | 'knowledge' | 'backups' | 'tmp' | 'uploads' | 'pre-restore' | 'worktrees' | 'logs' | 'runs' | 'live' | 'office';
 
 export function dataPath(sub: DataSubdir, ...rest: string[]): string {
   const p = path.join(dataDir(), sub, ...rest);
