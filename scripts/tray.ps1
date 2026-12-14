@@ -40,6 +40,10 @@ function Invoke-Api([string]$method, [string]$path, $body) {
   } catch { return $null }
 }
 
+# The build the running web server was started with; a newer one means its pages reference files that are gone.
+$script:webBuild = $null
+function Get-BuildId { $f = Join-Path $root '.next\BUILD_ID'; if (Test-Path $f) { (Get-Content -Raw $f).Trim() } else { $null } }
+
 function Start-Web {
   if (Test-Port) { return }
   if (-not (Test-Path (Join-Path $root '.next\BUILD_ID'))) {
@@ -47,7 +51,21 @@ function Start-Web {
     Start-Process -FilePath $node -ArgumentList @('node_modules\next\dist\bin\next', 'build') -WorkingDirectory $root -WindowStyle Hidden -Wait -RedirectStandardOutput (Join-Path $logs 'build.log') -RedirectStandardError (Join-Path $logs 'build.err.log')
   }
   $script:web = Start-Process -FilePath $node -ArgumentList @('node_modules\next\dist\bin\next', 'start', '-p', "$port") -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs 'web.log') -RedirectStandardError (Join-Path $logs 'web.err.log')
+  $script:webBuild = Get-BuildId
 }
+
+# Restarts the web server after a rebuild, once the new build has been finished for 20 s (never mid-build).
+function Update-WebBuild {
+  if (-not $script:web -or $script:web.HasExited -or -not $script:webBuild) { return $false }
+  $f = Join-Path $root '.next\BUILD_ID'
+  $id = Get-BuildId
+  if (-not $id -or $id -eq $script:webBuild -or ((Get-Date) - (Get-Item $f).LastWriteTime).TotalSeconds -lt 20) { return $false }
+  try { & taskkill.exe /PID $script:web.Id /T /F | Out-Null } catch {}
+  for ($i = 0; $i -lt 40 -and (Test-Port); $i++) { Start-Sleep -Milliseconds 250 }
+  Start-Web
+  return $true
+}
+
 
 function Start-Orchestrator {
   if ($script:orch -and -not $script:orch.HasExited) { return }
@@ -119,6 +137,7 @@ $icon.ShowBalloonTip(4000, 'DevContinuity', "Running at $base. Logging every con
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 30000
 $timer.add_Tick({
+  if (Update-WebBuild) { $icon.ShowBalloonTip(3000, 'DevContinuity', 'New build found: the web UI was restarted. Reload the page.', 'Info') }
   if (-not (Test-Port)) { Start-Web }
   if (-not $script:orch -or $script:orch.HasExited) { Start-Orchestrator }
   $state = Invoke-Api 'GET' 'killswitch' $null

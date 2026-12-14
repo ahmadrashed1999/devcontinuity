@@ -54,6 +54,25 @@ function start(name, args) {
 }
 
 start('web', [next, 'start', '-p', port, ...(process.env.HOSTNAME_BIND ? ['-H', process.env.HOSTNAME_BIND] : [])]);
+
+// After a rebuild the running server's pages reference files that are gone: restart the web server
+// once the new build has been finished for 20 s (never mid-build). The exit handler starts it again.
+const buildIdFile = path.join(root, distDir, 'BUILD_ID');
+const readBuild = () => {
+  try {
+    return { id: fs.readFileSync(buildIdFile, 'utf8').trim(), age: Date.now() - fs.statSync(buildIdFile).mtimeMs };
+  } catch {
+    return null;
+  }
+};
+let webBuild = readBuild()?.id;
+setInterval(() => {
+  const b = readBuild();
+  if (!b || !webBuild || b.id === webBuild || b.age < 20_000) return;
+  webBuild = b.id;
+  console.log('[devcontinuity] new build found; restarting the web server');
+  children.get('web')?.kill();
+}, 10_000).unref();
 // The read-only demo has nothing to sync.
 if (process.env.DEVCONTINUITY_DEMO !== '1') start('orchestrator', [tsx, path.join(root, 'scripts', 'orchestrator.ts')]);
 console.log(`[devcontinuity] running at http://localhost:${port}  (Ctrl+C to stop)`);
