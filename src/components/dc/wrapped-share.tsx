@@ -128,7 +128,7 @@ export function drawWrapped(canvas: HTMLCanvasElement, s: ShareStats, t: Dict, l
   ctx.fillStyle = '#e2e8f0';
   ctx.font = font(700, 22);
   ctx.direction = 'ltr';
-  ctx.fillText('DevContinuity · npx devcontinuity', rtl ? 72 : W - 72, H - 24);
+  ctx.fillText('DevContinuity · github.com/ahmadrashed1999/devcontinuity', rtl ? 72 : W - 72, H - 24);
 }
 
 export function WrappedShare({ stats, fileName }: { stats: ShareStats; fileName: string }) {

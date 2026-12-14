@@ -81,6 +81,14 @@ function onPath(names: string[]): string | null {
   return null;
 }
 
+/** Resolves an owner-configured command: a full path, or a program name looked up on PATH. */
+export function findCommand(command: string): string | null {
+  if (path.isAbsolute(command)) return isFile(command) ? command : null;
+  if (/[\\/]/.test(command)) return null;
+  // On Windows npm also installs an extension-less shell script next to the .cmd, which cannot be spawned.
+  return onPath(WIN && !path.extname(command) ? [`${command}.exe`, `${command}.cmd`, `${command}.ps1`] : [command]);
+}
+
 /** Finds each agent's executable. Owner-configured paths (Settings) win, so the system adapts when tools change. */
 export async function detectAgents(): Promise<AgentBinary[]> {
   const custom = await getSetting<Partial<Record<LaunchAgent, string>>>('agentPaths', {});

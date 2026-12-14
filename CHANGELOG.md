@@ -24,6 +24,27 @@ All notable changes to DevContinuity are listed here. The format follows
   `@react-three/drei` pinned to exact versions); client-only dynamic import, so it never runs on the
   server and its chunk is not downloaded until 3D is selected.
 
+- **Install from GitHub**: `npm install -g github:ahmadrashed1999/devcontinuity` (or `npx github:…`). A new
+  `prepare` script builds the app once when npm installs it from Git and makes the build portable;
+  a checkout that already has a build skips it.
+- **Any agent per employee**: the employee panel and the Hire dialog pick the agent that does the work
+  (API model, Claude Code, Codex, OpenCode or a custom agent). **Office → Agents** adds any command-line
+  agent (command, arguments, prompt on stdin or in a `{promptFile}`), with editable presets for Gemini
+  CLI, Qwen Code and Aider. The prompt is never put on the command line.
+- **Handoffs**: a task now receives the finished results of the tasks it depends on ("Input from
+  teammates"), so a chain such as Content Writer → Designer → Ads Manager builds on each step.
+
+### Fixed
+
+- Document tasks ignored the employee's agent and always used the API model; they now run on the chosen
+  CLI agent in an empty scratch folder.
+- Installed copies (npm/npx) could not start the background worker or CLI: tsx does not apply the
+  `@/` path alias inside `node_modules`, so `scripts/_env.ts` now maps it.
+- The README and in-app hints said `npx devcontinuity`, which is not on npm; they now use the GitHub
+  install and the `devcontinuity` command, and the MCP fallback runs the GitHub package.
+- Office WASD movement works on any keyboard layout (Arabic included), follows the camera in follow
+  view and no longer spins the camera; the Changes page runs its Git calls in parallel.
+
 ### Changed
 
 - The default organization now seeds an eighteenth department, **Virtual Office**, with eight roles.

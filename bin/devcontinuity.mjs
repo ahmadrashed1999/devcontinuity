@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * DevContinuity launcher: "npx devcontinuity".
+ * DevContinuity launcher: "devcontinuity".
  *
- *   npx devcontinuity                      set up ~/.devcontinuity, start the UI + background service, open the browser
- *   npx devcontinuity start --port 4000 --no-open
- *   npx devcontinuity connect windsurf     any CLI command (agents, search, resume, handoff, wrapped, …)
- *   npx devcontinuity mcp                  the MCP server (stdio), for agents
+ *   devcontinuity                      set up ~/.devcontinuity, start the UI + background service, open the browser
+ *   devcontinuity start --port 4000 --no-open
+ *   devcontinuity connect windsurf     any CLI command (agents, search, resume, handoff, wrapped, …)
+ *   devcontinuity mcp                  the MCP server (stdio), for agents
  *
  * Data lives in ~/.devcontinuity (or DEVCONTINUITY_DATA_DIR). Agents' own files are only ever read.
  */
@@ -77,7 +77,7 @@ async function start() {
     await new Promise((r) => setTimeout(r, 500));
     if (child.exitCode != null) return;
     if (await alreadyRunning(port)) {
-      console.log(`\n  DevContinuity is ready: ${url}\n  Connect an agent:  npx devcontinuity connect <agent>   (see "npx devcontinuity help")\n`);
+      console.log(`\n  DevContinuity is ready: ${url}\n  Connect an agent:  devcontinuity connect <agent>   (see "devcontinuity help")\n`);
       if (open) openBrowser(url);
       return;
     }
@@ -87,11 +87,11 @@ async function start() {
 
 const HELP = `DevContinuity ${pkg.version}: one local log for every AI coding agent.
 
-  npx devcontinuity                   start the web UI + background service and open the browser
+  devcontinuity                   start the web UI + background service and open the browser
       [--port 3210] [--no-open]
-  npx devcontinuity setup             create the data folder and apply database migrations only
-  npx devcontinuity mcp               run the MCP server (stdio) for an agent
-  npx devcontinuity <command>         any CLI command below
+  devcontinuity setup             create the data folder and apply database migrations only
+  devcontinuity mcp               run the MCP server (stdio) for an agent
+  devcontinuity <command>         any CLI command below
 
 Data folder: ${dataDir}  (set DEVCONTINUITY_DATA_DIR to change it)
 `;
@@ -135,5 +135,5 @@ switch (command) {
         process.exit(1);
       }
     }
-    process.exit(run([tsx(), path.join(APP_ROOT, 'scripts', 'dc.ts'), command, ...rest], { env: { ...process.env, DEVCONTINUITY_CLI_NAME: isPackaged() ? 'npx devcontinuity' : 'npm run dc --' } }));
+    process.exit(run([tsx(), path.join(APP_ROOT, 'scripts', 'dc.ts'), command, ...rest], { env: { ...process.env, DEVCONTINUITY_CLI_NAME: isPackaged() ? 'devcontinuity' : 'npm run dc --' } }));
 }

@@ -349,7 +349,7 @@ describe('connect / disconnect agent configs', () => {
       expect(fs.readFileSync(hookCopy, 'utf8')).toContain(`const INSTALLED_DATA_DIR = ${JSON.stringify(dataDir())};`);
       const mcp = JSON.parse(plan.changes.find((c) => c.file.endsWith('mcp.json'))!.after!).mcpServers.devcontinuity;
       expect(mcp.args[0]).toMatch(/bin\/devcontinuity-mcp\.mjs$/);
-      expect(fs.readFileSync(path.join(dataDir(), 'bin', 'devcontinuity-mcp.mjs'), 'utf8')).toContain("'devcontinuity', 'mcp'");
+      expect(fs.readFileSync(path.join(dataDir(), 'bin', 'devcontinuity-mcp.mjs'), 'utf8')).toContain("'github:ahmadrashed1999/devcontinuity', 'mcp'");
       applyConnect(plan);
       expect(connectionStatus().find((c) => c.agent === 'cursor')).toMatchObject({ hooks: true, mcp: true });
       applyConnect(planConnect('cursor', { remove: true }));

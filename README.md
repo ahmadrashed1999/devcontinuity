@@ -57,22 +57,23 @@ You use Claude Code in the morning, Codex after lunch, Antigravity or Cursor for
 
 ## Quick start
 
-You need **Node.js 22.5 or newer**.
+You need **Node.js 22.5 or newer** and **Git**.
 
 ```bash
-npx devcontinuity
+npm install -g github:ahmadrashed1999/devcontinuity
+devcontinuity
 ```
 
-That is the whole install: it creates `~/.devcontinuity` (your data, nothing else is written), applies the database migrations, starts the web UI and the background sync, and opens **http://localhost:3210**. Every CLI command works the same way:
+The first install downloads the code from GitHub and builds it once (a few minutes). After that, `devcontinuity` creates `~/.devcontinuity` (your data, nothing else is written), applies the database migrations, starts the web UI and the background sync, and opens **http://localhost:3210**. Every CLI command works the same way:
 
 ```bash
-npx devcontinuity connect windsurf   # show the hook/MCP change; add --yes to apply it (a backup is made first)
-npx devcontinuity agents             # which agents are connected and what they logged
-npx devcontinuity search "rate limit"
-npx devcontinuity --port 4000 --no-open
+devcontinuity connect windsurf   # show the hook/MCP change; add --yes to apply it (a backup is made first)
+devcontinuity agents             # which agents are connected and what they logged
+devcontinuity search "rate limit"
+devcontinuity --port 4000 --no-open
 ```
 
-Set `DEVCONTINUITY_DATA_DIR` to keep the data somewhere else. `npm install -g devcontinuity` gives you a permanent `devcontinuity` command.
+Run the install command again to update. Set `DEVCONTINUITY_DATA_DIR` to keep the data somewhere else. To try it without installing: `npx github:ahmadrashed1999/devcontinuity`.
 
 ### From source
 
@@ -110,15 +111,15 @@ New here? Read the **[usage guide](docs/USAGE.md)**: it walks through the first 
 | Zed *(experimental)* | Text threads (`conversations/*.zed.json`) and agent threads (`threads/threads.db`) | Automatic |
 | ChatGPT | Data export (`conversations.json` or the ZIP) | Upload in the **Import Center** |
 | Claude.ai | Data export (`conversations.json` or the ZIP) | Upload in the **Import Center** |
-| Gemini CLI | Hooks (+ optional OpenTelemetry for token usage) | `npx devcontinuity connect gemini-cli --yes` |
-| Cursor | Hooks | `npx devcontinuity connect cursor --yes` |
-| Windsurf | Hooks (its own history is encrypted) | `npx devcontinuity connect windsurf --yes` |
-| Qwen Code *(experimental)* | Gemini-style hooks, MCP, optional OpenTelemetry | `npx devcontinuity connect qwen-code --yes` |
-| Copilot CLI *(experimental)* | MCP + per-repository hooks file (shown when you connect) | `npx devcontinuity connect copilot-cli --yes` |
-| Kiro *(experimental)* | MCP + Kiro CLI agent hooks (shown when you connect) | `npx devcontinuity connect kiro --yes` |
+| Gemini CLI | Hooks (+ optional OpenTelemetry for token usage) | `devcontinuity connect gemini-cli --yes` |
+| Cursor | Hooks | `devcontinuity connect cursor --yes` |
+| Windsurf | Hooks (its own history is encrypted) | `devcontinuity connect windsurf --yes` |
+| Qwen Code *(experimental)* | Gemini-style hooks, MCP, optional OpenTelemetry | `devcontinuity connect qwen-code --yes` |
+| Copilot CLI *(experimental)* | MCP + per-repository hooks file (shown when you connect) | `devcontinuity connect copilot-cli --yes` |
+| Kiro *(experimental)* | MCP + Kiro CLI agent hooks (shown when you connect) | `devcontinuity connect kiro --yes` |
 | Anything else | HTTP API, OpenTelemetry logs, or the MCP `log_summary` tool | See [Any other tool](#any-other-tool) |
 
-"Connect" is also one click on the **Connected agents** page. It shows exactly which config files it will change, backs up the originals first, and only adds or removes DevContinuity's own entries. `npx devcontinuity disconnect <agent> --yes` undoes it. *Experimental* recipes were built from each tool's published formats and tested with fixtures, not yet on every version; please report what you see.
+"Connect" is also one click on the **Connected agents** page. It shows exactly which config files it will change, backs up the originals first, and only adds or removes DevContinuity's own entries. `devcontinuity disconnect <agent> --yes` undoes it. *Experimental* recipes were built from each tool's published formats and tested with fixtures, not yet on every version; please report what you see.
 
 ## When an agent hits its limit
 
@@ -188,18 +189,18 @@ The UI is available in English and Arabic (right-to-left) and works on phones.
 
 ## CLI
 
-With npx (or `devcontinuity` after `npm i -g devcontinuity`; from a checkout, `npm run dc --`):
+With the `devcontinuity` command (from a checkout, `npm run dc --`):
 
 ```bash
-npx devcontinuity agents                          # what is connected and what it has logged
-npx devcontinuity connect windsurf                # preview the change; add --yes to apply
-npx devcontinuity import --agent antigravity      # import one agent now
-npx devcontinuity sessions --limit 20
-npx devcontinuity search "payment webhook"
-npx devcontinuity resume --project my-app --agent codex     # print a continuation briefing
-npx devcontinuity handoff --project my-app --drop-in        # full handoff package + RESUME.md in the repo
-npx devcontinuity wrapped --month 2026-11                   # AI Coding Wrapped in the terminal (--year 2026, --json)
-npx devcontinuity backup
+devcontinuity agents                          # what is connected and what it has logged
+devcontinuity connect windsurf                # preview the change; add --yes to apply
+devcontinuity import --agent antigravity      # import one agent now
+devcontinuity sessions --limit 20
+devcontinuity search "payment webhook"
+devcontinuity resume --project my-app --agent codex     # print a continuation briefing
+devcontinuity handoff --project my-app --drop-in        # full handoff package + RESUME.md in the repo
+devcontinuity wrapped --month 2026-11                   # AI Coding Wrapped in the terminal (--year 2026, --json)
+devcontinuity backup
 ```
 
 ## MCP server (let agents use it)
@@ -210,7 +211,7 @@ npx devcontinuity backup
 - `get_resume_briefing`, `search_history`, `list_sessions`, `list_tasks`.
 - `log_summary` / `log_event`: write into the shared log ("what I did, what is left").
 
-To register it by hand: command `npx`, arguments `-y devcontinuity mcp` (or, from a checkout, `node <repo>/node_modules/tsx/dist/cli.mjs <repo>/scripts/mcp.ts`).
+To register it by hand: command `devcontinuity`, argument `mcp` (or, from a checkout, `node <repo>/node_modules/tsx/dist/cli.mjs <repo>/scripts/mcp.ts`).
 
 ### Your agents finally share memory
 
@@ -256,8 +257,8 @@ Everything works without configuration. Optional settings go in `.env.local` (se
 
 | Variable | Purpose |
 | --- | --- |
-| `DEVCONTINUITY_DATA_DIR` | Where the database, safe copies, live captures and backups live (default `~/.devcontinuity` for `npx`/npm installs, `./data` in a checkout) |
-| `PORT` | Web UI port (default 3210; or `npx devcontinuity --port 4000`) |
+| `DEVCONTINUITY_DATA_DIR` | Where the database, safe copies, live captures and backups live (default `~/.devcontinuity` for npm installs, `./data` in a checkout) |
+| `PORT` | Web UI port (default 3210; or `devcontinuity --port 4000`) |
 | `DEVCONTINUITY_DEMO=1` | Read-only public demo mode: every write is refused and a Demo ribbon is shown. See [docs/DEMO.md](docs/DEMO.md) |
 | `ANTHROPIC_API_KEY` | Optional AI features (summaries, *Ask my projects*). Other providers (OpenAI, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio) are added in **Settings** |
 | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `CONTINUE_GLOBAL_DIR` | Non-default agent locations. More folders can be added in **Settings → Agents** |

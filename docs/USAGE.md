@@ -7,10 +7,10 @@ This guide takes you from a fresh install to a working, cross-agent log in about
 The quickest way needs only Node.js 22.5+:
 
 ```bash
-npx devcontinuity
+devcontinuity
 ```
 
-It keeps its data in `~/.devcontinuity`, starts the UI and the background sync, and opens the browser. Every command below also works as `npx devcontinuity <command>` instead of `npm run dc -- <command>`.
+It keeps its data in `~/.devcontinuity`, starts the UI and the background sync, and opens the browser. Every command below also works as `devcontinuity <command>` instead of `npm run dc -- <command>`.
 
 From source:
 
@@ -86,7 +86,7 @@ Agents often say "done" when they are not. Every such claim becomes a task marke
 
 ## 7. Look back: Wrapped, comparison, skills
 
-- **AI Coding Wrapped** shows a month or a year in numbers per agent and downloads a share image (`npx devcontinuity wrapped --month 2026-11` in a terminal).
+- **AI Coding Wrapped** shows a month or a year in numbers per agent and downloads a share image (`devcontinuity wrapped --month 2026-11` in a terminal).
 - **Connected agents → Compare agents** puts completion, interruption and error rates, tools per prompt, files per session and cost per finished session side by side.
 - **Skills Shop** lists the most useful MCP servers, skills and rules per agent with install steps for each agent.
 

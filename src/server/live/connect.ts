@@ -42,7 +42,7 @@ type Rec = Record<string, unknown>;
 
 export function appRoot(): string {
   const root = process.env.DEVCONTINUITY_APP_ROOT?.trim() || process.cwd();
-  if (!fs.existsSync(path.join(root, 'scripts', 'hook.mjs'))) throw new Error(`DevContinuity scripts not found under ${root}. Run this from the DevContinuity folder (or use "npx devcontinuity").`);
+  if (!fs.existsSync(path.join(root, 'scripts', 'hook.mjs'))) throw new Error(`DevContinuity scripts not found under ${root}. Run this from the DevContinuity folder (or install it: npm i -g github:ahmadrashed1999/devcontinuity).`);
   return root;
 }
 
@@ -57,7 +57,7 @@ function tsxCli(root: string): string {
   return path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 }
 
-/** Source of <data>/bin/devcontinuity-mcp.mjs: runs this installation's MCP server, or "npx devcontinuity mcp" once it is gone. */
+/** Source of <data>/bin/devcontinuity-mcp.mjs: runs this installation's MCP server, or the GitHub package's MCP server once it is gone. */
 export function mcpLauncher(root: string, data: string, tsx: string): string {
   return `#!/usr/bin/env node
 // Written by DevContinuity ("connect"). Starts its MCP server for this data folder.
@@ -71,7 +71,7 @@ const local = fs.existsSync(path.join(APP_ROOT, 'scripts', 'mcp.ts')) && fs.exis
 const win = process.platform === 'win32';
 const child = local
   ? spawn(process.execPath, [TSX, path.join(APP_ROOT, 'scripts', 'mcp.ts')], { stdio: 'inherit', env })
-  : spawn(win ? 'npx.cmd' : 'npx', ['-y', 'devcontinuity', 'mcp'], { stdio: 'inherit', env, shell: win });
+  : spawn(win ? 'npx.cmd' : 'npx', ['-y', 'github:ahmadrashed1999/devcontinuity', 'mcp'], { stdio: 'inherit', env, shell: win });
 child.on('exit', (code) => process.exit(code ?? 0));
 `;
 }
