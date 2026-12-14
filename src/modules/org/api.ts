@@ -5,6 +5,7 @@ import { PathError } from '@/server/security/paths';
 import { validateCommand } from '@/server/verify/runner';
 import { abortAll, answerDecision, createCompare, createOrder } from './server/engine';
 import { seedOrg } from './server/seed';
+import { officeRoutes } from './office-api';
 
 /**
  * API of the optional AI organization module. The core API router only dispatches to these routes
@@ -153,3 +154,6 @@ export const orgRoutes: [string, string, Handler][] = [
   }],
   ['GET', 'runs/:id', async (_r, [id]) => json(await prisma().run.findUnique({ where: { id }, include: { role: { select: { title: true } } } }))],
 ];
+
+// Virtual Office routes (one employee per desk) share this module's feature switch.
+orgRoutes.push(...officeRoutes);

@@ -105,7 +105,7 @@ describe('AI organization end-to-end', () => {
     const engine = await import('../src/modules/org/server/engine');
     await ensureDb();
     const seeded = await seedOrg();
-    expect(seeded.departments).toBe(17);
+    expect(seeded.departments).toBe(18);
     expect(seeded.roles).toBeGreaterThan(30);
 
     const db = prisma();

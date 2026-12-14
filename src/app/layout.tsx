@@ -26,7 +26,8 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     .catch(() => false);
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`dark ${inter.variable} ${tajawal.variable} ${mono.variable} h-full`}>
-      <body className="min-h-full">
+      {/* browser extensions (Grammarly) add attributes to body before hydration */}
+      <body className="min-h-full" suppressHydrationWarning>
         <LangProvider lang={lang}>
           <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()}>
             {children}

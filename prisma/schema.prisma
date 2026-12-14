@@ -343,9 +343,13 @@ model ChatThread {
   id        String        @id @default(cuid())
   title     String
   projectId String?
+  /// Virtual Office: the employee this thread belongs to ('team' = team chat, 'meeting' = meeting room).
+  roleKey   String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   messages  ChatMessage[]
+
+  @@index([roleKey])
 }
 
 model ChatMessage {
@@ -422,6 +426,8 @@ model Order {
   instruction String
   projectId   String?
   lang        String     @default("en")
+  /// Set for orders from one department (Virtual Office = 'office'): the plan may only use its roles.
+  departmentKey String?
   /// planning | awaiting_approval | approved | in_progress | review | done | rejected | failed | cancelled
   status      String     @default("planning")
   plan        String?

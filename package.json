@@ -79,6 +79,8 @@
     "@anthropic-ai/sdk": "^1.8.0",
     "@base-ui/react": "^1.9.0",
     "@prisma/client": "^6.19.3",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "archiver": "^8.0.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -87,6 +89,7 @@
     "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "three": "0.187.0",
     "tsx": "^4.23.15",
     "yauzl": "^3.4.0",
     "zod": "^4.6.7"

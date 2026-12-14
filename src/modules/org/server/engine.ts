@@ -42,10 +42,10 @@ export function abortAll() {
 }
 
 // ---------------- Orders & planning ----------------
-export async function createOrder(input: { instruction: string; projectId?: string | null; title?: string; lang?: string }) {
+export async function createOrder(input: { instruction: string; projectId?: string | null; title?: string; lang?: string; departmentKey?: string }) {
   const instruction = input.instruction.trim();
   if (instruction.length < 5) throw new Error('Describe what you want the organization to do.');
-  const order = await prisma().order.create({ data: { title: clip(input.title?.trim() || instruction.split('\n')[0], 120), instruction, projectId: input.projectId || null, lang: input.lang === 'ar' ? 'ar' : 'en' } });
+  const order = await prisma().order.create({ data: { title: clip(input.title?.trim() || instruction.split('\n')[0], 120), instruction, projectId: input.projectId || null, lang: input.lang === 'ar' ? 'ar' : 'en', departmentKey: input.departmentKey || null } });
   await audit('owner', 'order.create', order.id, { projectId: order.projectId });
   return order;
 }
@@ -72,7 +72,8 @@ export async function planOrder(orderId: string) {
   if (!order || order.status !== 'planning') return;
   const roles = await db.role.findMany({ where: { enabled: true, department: { enabled: true } }, include: { department: true } });
   const ceo = roles.find((r) => r.level === 'ceo');
-  const workers = roles.filter((r) => r.level === 'worker' || r.level === 'head');
+  // Orders from one department (the Virtual Office) may only be planned onto that department's roles.
+  const workers = roles.filter((r) => (r.level === 'worker' || r.level === 'head') && (!order.departmentKey || r.department.key === order.departmentKey));
   if (!ceo || !workers.length) throw new Error('The organization has no CEO or no enabled roles. Check the Org page.');
   const project = order.projectId ? await db.project.findUnique({ where: { id: order.projectId } }) : null;
   const codeAllowed = !!project?.pathVerified && fs.existsSync(project.rootPath) && project.isGitRepo;

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Sparkles, Store, Activity, Archive, ArrowRightLeft, BookMarked, Bot, BookOpen, Building2, CalendarClock, Clock, Crown, DatabaseBackup, DollarSign, FileDiff, FolderKanban, GitBranch, Inbox, LayoutDashboard, ListChecks, MessageSquareText, MessagesSquare, Search, Settings, ShieldCheck, Upload, Languages, ClipboardCheck, Send, Menu, X } from 'lucide-react';
+import { Sparkles, Store, Activity, Archive, ArrowRightLeft, BookMarked, Bot, BookOpen, Building, Building2, CalendarClock, Clock, Crown, DatabaseBackup, DollarSign, FileDiff, FolderKanban, GitBranch, Inbox, LayoutDashboard, ListChecks, MessageSquareText, MessagesSquare, Search, Settings, ShieldCheck, Upload, Languages, ClipboardCheck, Send, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Dict, Lang } from '@/lib/i18n';
 import { KillSwitch, NotificationBell } from './common';
@@ -45,8 +45,12 @@ const CORE_NAV: NavGroup[] = [
   ] },
 ];
 
+/** The Virtual Office sits first: it is the human-facing room of the module. */
+const OFFICE_NAV = { href: '/office', key: 'office' as const, icon: Building };
+
 /** Optional AI organization module (Settings → Features). */
 const ORG_NAV: NavGroup = { group: 'aiOrg', items: [
+  OFFICE_NAV,
   { href: '/owner', key: 'owner', icon: Crown, exact: true },
   { href: '/owner/decisions', key: 'decisions', icon: Inbox },
   { href: '/owner/reviews', key: 'reviews', icon: ClipboardCheck },

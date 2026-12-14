@@ -13,6 +13,41 @@ agent's work), so the core can be read without it.
 | UI components | `src/modules/org/ui.tsx` |
 | Pages `/owner`, `/owner/decisions`, `/owner/reviews`, `/owner/orders`, `/org`, `/activity` | `src/app/(org)/` |
 
+## The Virtual Office (`/office`)
+
+An interactive office where every desk is an employee, backed by the roles of the `office`
+department. Employees produce **documents only**; sending, publishing, paying, posting ads and
+signing up for anything stay the owner's decisions (their instructions say so, and the API has no
+such action).
+
+| Part | Where |
+| --- | --- |
+| 2D/3D floor data (one source for both views) | `src/modules/org/office-layout.ts` |
+| API, file safety, 40 KB context cap, delegation | `src/modules/org/office-api.ts` (`officeRoutes`, spread into `orgRoutes`) |
+| 2D floor, side panel, org chart, rules, library, team chat, waiting area | `src/modules/org/office-ui.tsx` |
+| 3D scene (client-only, loaded on demand) | `src/modules/org/office-scene.tsx` |
+| Page (feature-gated by `(org)/layout.tsx`) | `src/app/(org)/office/page.tsx` |
+
+- **Employees:** `office_manager` (head) plus accountant, lead generation, content, design, video,
+  ads and file organization, seeded in `server/seed.ts`. Role keys are unique across the whole
+  organization, so the office content writer is `office_content_writer` (Marketing already owns
+  `content_writer`).
+- **Files:** `data/office/<roleKey>/`, text only (`.md`, `.txt`, `.csv`, `.json`), 1 MB each. Names
+  are validated (no paths, `..`, separators or dotfiles) and every resolved path must stay inside
+  the role folder.
+- **Threads:** one `ChatThread` per employee (`roleKey` = role key), plus `team` and `meeting`.
+- **API:** `GET office`, `GET office/:roleKey`, `GET/POST office/:roleKey/files`,
+  `DELETE office/:roleKey/files/:name`, `POST office/:roleKey/chat`,
+  `POST office/:roleKey/delegate`, `GET/POST office/team-chat`, `POST office/meeting`.
+  Model calls go through `chat()` with the employee's instructions, the role's files (capped at
+  ~40 KB, cut files reported) and a `CallContext` of `origin: 'org'`.
+- **Idea to delivery:** meeting room or delegate → `createOrder` + `planOrder` → the CEO's plan is
+  a `plan_approval` decision → after approval the engine creates one work item per role → outputs
+  wait in **Waiting for you**. Nothing merges or is sent without the owner.
+- **3D:** React Three Fiber + drei, primitives only, `dynamic(..., { ssr: false })`, so it never
+  runs on the server and its chunk (three.js) is only fetched when the owner switches to 3D. The
+  choice is remembered in `localStorage`; without WebGL the page shows the 2D floor with a notice.
+
 ## The boundary
 
 - Nothing under `src/server/` imports the module. `src/server/scheduler.ts` loads the engine with a
