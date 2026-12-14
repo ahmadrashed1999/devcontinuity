@@ -17,7 +17,7 @@ export const CONTEXT: CatalogItem[] = [
     usage: { en: ['Connect the agent once (command below; it previews and backs up the config).', 'Sync project rules with "Shared memory" ticked so agents call project_context at the start and log_summary at the end.'], ar: ['اربط الوكيل مرة واحدة (الأمر أدناه يعرض التغيير ويأخذ نسخة احتياطية).', 'زامن قواعد المشروع مع تفعيل "الذاكرة المشتركة" ليستدعي الوكلاء project_context في البداية وlog_summary في النهاية.'] },
     examples: ['Call project_context for this folder and tell me what the other agents did here this week.', 'Before you start, check project_context; when done, log_summary what you changed.'],
     agents: dcAgents,
-    install: Object.fromEntries(dcAgents.map((a) => [a, [{ how: 'command', text: `npx devcontinuity connect ${a} --yes` }]])),
+    install: Object.fromEntries(dcAgents.map((a) => [a, [{ how: 'command', text: `devcontinuity connect ${a} --yes` }]])),
     topFor: dcAgents,
   },
   {

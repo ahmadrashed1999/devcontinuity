@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowUpRight, Briefcase, Building2, Camera, Check, Clock, Loader2, Map as MapIcon, MessageSquare, Pencil, RotateCw, Search, Send, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
 import { Md } from '@/components/dc/common';
 import type { Dict } from '@/lib/i18n';
@@ -486,6 +487,121 @@ function AvatarPanel({ avatar, t, onSave, onClose }: { avatar: AvatarConfig; t: 
 }
 
 // ---------------- hire ----------------
+// ---------------- agents (executors) ----------------
+type CustomAgent = { key: string; name: string; command: string; args: string[]; input: 'stdin' | 'file' };
+type AgentsInfo = { builtin: string[]; custom: CustomAgent[]; presets: CustomAgent[] };
+const BUILTIN_AGENT_NAMES: Record<string, string> = { api: 'API model', 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+const inputCls = 'h-9 w-full rounded-lg border border-border bg-background px-2 text-sm';
+
+/** Which agent does an employee's work: an API model, a built-in CLI agent, or any custom CLI agent. */
+function AgentSelect({ t, value, onChange }: { t: Dict; value: string; onChange: (v: string) => void }) {
+  const [info, setInfo] = useState<AgentsInfo | null>(null);
+  const [manage, setManage] = useState(false);
+  const reload = useCallback(async () => {
+    try {
+      setInfo(await api<AgentsInfo>('executors'));
+    } catch {
+      setInfo({ builtin: Object.keys(BUILTIN_AGENT_NAMES), custom: [], presets: [] });
+    }
+  }, []);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  const builtin = info?.builtin ?? Object.keys(BUILTIN_AGENT_NAMES);
+  const custom = info?.custom ?? [];
+  const known = builtin.includes(value) || custom.some((c) => `custom:${c.key}` === value);
+  return (
+    <div className="flex gap-1">
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t.officeExecutor as string} className={cn(inputCls, 'min-w-0 flex-1')}>
+        {builtin.map((k) => <option key={k} value={k}>{k === 'api' ? t.officeAgentApi : (BUILTIN_AGENT_NAMES[k] ?? k)}</option>)}
+        {custom.map((c) => <option key={c.key} value={`custom:${c.key}`}>{c.name}</option>)}
+        {!known && <option value={value}>{value}</option>}
+      </select>
+      <button type="button" onClick={() => setManage(true)} disabled={!info} title={t.officeManageAgents as string} className="h-9 shrink-0 rounded-lg border border-border px-2 text-xs text-slate-300 hover:bg-secondary disabled:opacity-50">{t.officeAgentsShort}</button>
+      {/* Portal: the sheet must not live inside the surrounding form's <label>. */}
+      {manage && info && createPortal(<AgentsSheet t={t} info={info} onClose={() => setManage(false)} onSaved={reload} />, document.body)}
+    </div>
+  );
+}
+
+function AgentsSheet({ t, info, onClose, onSaved }: { t: Dict; info: AgentsInfo; onClose: () => void; onSaved: () => Promise<void> }) {
+  type Row = CustomAgent & { argsText: string };
+  const toRow = (a: CustomAgent): Row => ({ ...a, argsText: a.args.join('\n') });
+  const [rows, setRows] = useState<Row[]>(info.custom.map(toRow));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      await api('executors', { method: 'PUT', json: { agents: rows.map(({ argsText, ...a }) => ({ ...a, args: argsText.split('\n').map((s) => s.trim()).filter(Boolean) })) } });
+      await onSaved();
+      setMsg(t.officeSaved as string);
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const unused = info.presets.filter((p) => !rows.some((r) => r.key === p.key));
+  return (
+    <Sheet title={t.officeManageAgents as string} subtitle={t.officeAgentsHint as string} onClose={onClose} t={t} wide>
+      <div className="space-y-3">
+        {unused.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {t.officeAgentsPresets}
+            {unused.map((p) => <button key={p.key} type="button" onClick={() => setRows((rs) => [...rs, toRow(p)])} className="rounded-md border border-border px-2 py-1 text-slate-300 hover:bg-secondary">+ {p.name}</button>)}
+          </div>
+        )}
+        <p className="text-[11px] text-muted-foreground">{t.officeAgentsPresetNote}</p>
+        {!rows.length && <p className="text-sm text-muted-foreground">{t.officeAgentsNone}</p>}
+        {rows.map((r, i) => (
+          <div key={i} className="space-y-2 rounded-lg border border-border p-3">
+            <div className="grid gap-2 sm:grid-cols-3">
+              <label className="block text-sm"><span className="mb-1 block text-xs text-muted-foreground">{t.officeAgentName}</span><input value={r.name} onChange={(e) => set(i, { name: e.target.value })} className={inputCls} /></label>
+              <label className="block text-sm"><span className="mb-1 block text-xs text-muted-foreground">{t.officeAgentKey}</span><input value={r.key} onChange={(e) => set(i, { key: e.target.value.toLowerCase() })} dir="ltr" className={cn(inputCls, 'font-mono text-xs')} /></label>
+              <label className="block text-sm"><span className="mb-1 block text-xs text-muted-foreground">{t.officeAgentInput}</span>
+                <select value={r.input} onChange={(e) => set(i, { input: e.target.value === 'file' ? 'file' : 'stdin' })} className={inputCls}>
+                  <option value="stdin">{t.officeAgentStdin}</option>
+                  <option value="file">{t.officeAgentFile}</option>
+                </select>
+              </label>
+            </div>
+            <label className="block text-sm"><span className="mb-1 block text-xs text-muted-foreground">{t.officeAgentCommand}</span><input value={r.command} onChange={(e) => set(i, { command: e.target.value })} dir="ltr" className={cn(inputCls, 'font-mono text-xs')} /></label>
+            <label className="block text-sm"><span className="mb-1 block text-xs text-muted-foreground">{t.officeAgentArgs}</span><textarea value={r.argsText} onChange={(e) => set(i, { argsText: e.target.value })} rows={3} dir="ltr" className="w-full rounded-lg border border-border bg-background p-2 font-mono text-xs" /></label>
+            <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="inline-flex items-center gap-1 text-xs text-danger hover:underline"><Trash2 className="size-3.5" /> {t.officeDelete}</button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setRows((rs) => [...rs, { key: '', name: '', command: '', args: [], argsText: '', input: 'stdin' }])} className="h-9 rounded-lg border border-border px-3 text-sm text-slate-300 hover:bg-secondary">+ {t.officeAgentAdd}</button>
+          <button type="button" onClick={save} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {t.officeAgentsSave}</button>
+        </div>
+        {err && <p className="text-sm text-danger">{err}</p>}
+        {msg && <p className="text-sm text-success">{msg}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Model route suggestions: a job route (e.g. "worker") or a specific "providerId:model". */
+function RouteInput({ value, onChange, disabled, title }: { value: string; onChange: (v: string) => void; disabled?: boolean; title?: string }) {
+  const [opts, setOpts] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    api<{ providers: { id: string; name: string; models: string[]; enabled: boolean }[]; jobs: string[] }>('providers')
+      .then((d) => setOpts([...d.jobs.map((j) => ({ value: j, label: j })), ...d.providers.filter((p) => p.enabled).flatMap((p) => p.models.map((m) => ({ value: `${p.id}:${m}`, label: `${p.name} · ${m}` })))]))
+      .catch(() => setOpts([]));
+  }, []);
+  return (
+    <>
+      <input value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} title={title} list="dc-model-routes" dir="ltr" className={cn(inputCls, 'font-mono text-xs disabled:opacity-50')} />
+      <datalist id="dc-model-routes">{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</datalist>
+    </>
+  );
+}
+
 function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged }: { departments: OfficeDepartment[]; t: Dict; lang: 'en' | 'ar'; defaultDepartment: string | null; onClose: () => void; onChanged: () => Promise<void> | void }) {
   const [departmentKey, setDepartmentKey] = useState(defaultDepartment ?? departments[0]?.key ?? '');
   const [title, setTitle] = useState('');
@@ -493,6 +609,7 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
   const [instructions, setInstructions] = useState(t.officeHireDefaultInstructions as string);
   const [level, setLevel] = useState<'worker' | 'head'>('worker');
   const [reportsTo, setReportsTo] = useState('');
+  const [executor, setExecutor] = useState('api');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -511,7 +628,7 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
     setErr(null);
     try {
       const key = slugKey(title, departmentKey);
-      await api('roles', { method: 'POST', json: { key, departmentId: dept?.id, title: title.trim(), titleAr: titleAr.trim() || title.trim(), instructions, level, reportsToKey: reportsTo || null, modelRoute: 'worker', autonomy: 'L1', executor: 'api' } });
+      await api('roles', { method: 'POST', json: { key, departmentId: dept?.id, title: title.trim(), titleAr: titleAr.trim() || title.trim(), instructions, level, reportsToKey: reportsTo || null, modelRoute: 'worker', autonomy: 'L1', executor } });
       setMsg(fill(t.officeHireDone as string, { name: title }));
       await onChanged();
       setTimeout(onClose, 600);
@@ -554,6 +671,10 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
               {reportsOptions.filter((r) => r.key !== 'ceo').map((r) => <option key={r.key} value={r.key}>{r.title}</option>)}
             </select>
           </label>
+        </div>
+        <div className="block text-sm">
+          <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
+          <AgentSelect t={t} value={executor} onChange={setExecutor} />
         </div>
         <label className="block text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">{t.officeInstructions}</span>
@@ -889,15 +1010,13 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
                 {['L0', 'L1', 'L2', 'L3'].map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
-            <label className="block text-sm">
+            <div className="block text-sm">
               <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
-              <select value={form.executor} onChange={(e) => setForm({ ...form, executor: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
-                {['api', 'claude-code', 'codex', 'opencode'].map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            </label>
+              <AgentSelect t={t} value={form.executor} onChange={(v) => setForm({ ...form, executor: v })} />
+            </div>
             <label className="block text-sm">
               <span className="mb-1 block text-xs text-muted-foreground">{t.officeModel}</span>
-              <input value={form.modelRoute} onChange={(e) => setForm({ ...form, modelRoute: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-background px-2 font-mono text-xs" />
+              <RouteInput value={form.modelRoute} onChange={(v) => setForm({ ...form, modelRoute: v })} disabled={form.executor !== 'api'} title={form.executor !== 'api' ? (t.officeModelOnlyApi as string) : undefined} />
             </label>
           </div>
           <label className="block text-sm">

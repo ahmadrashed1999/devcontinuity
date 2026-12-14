@@ -139,7 +139,7 @@ export function Shell({ t, lang, aiOrg, demo = false, children }: { t: Dict; lan
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-gradient-to-r from-amber-500/90 to-orange-500/90 px-3 py-1.5 text-center text-xs font-medium text-black" role="note">
             <span className="rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">{t.demoBadge}</span>
             <span>{t.demoRibbon}</span>
-            <code className="rounded bg-black/15 px-1.5 py-0.5 font-mono" dir="ltr">npx devcontinuity</code>
+            <code className="rounded bg-black/15 px-1.5 py-0.5 font-mono" dir="ltr">npm i -g github:ahmadrashed1999/devcontinuity</code>
           </div>
         )}
         <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background/85 px-3 py-2.5 backdrop-blur sm:px-4 lg:px-8">

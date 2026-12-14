@@ -45,7 +45,7 @@ console.log(`Data folder: ${dataDir}`);
 if (run(['migrate', 'deploy']) !== 0) process.exit(1);
 
 // The generated client lives next to @prisma/client. It is regenerated only when the schema changed,
-// which keeps every "npx devcontinuity" start fast.
+// which keeps every "devcontinuity" start fast.
 const clientDir = path.join(path.dirname(require.resolve('@prisma/client/package.json')), '..', '..', '.prisma', 'client');
 const schemaHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'prisma', 'schema.prisma'))).digest('hex');
 const stamp = path.join(clientDir, '.devcontinuity-schema');

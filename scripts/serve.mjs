@@ -7,7 +7,7 @@
  *   npm run app            # http://localhost:3210
  *   PORT=4000 npm run app
  *
- * "npx devcontinuity" runs this too (see bin/devcontinuity.mjs).
+ * "devcontinuity" runs this too (see bin/devcontinuity.mjs).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

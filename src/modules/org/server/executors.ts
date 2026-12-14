@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { findAgent } from '@/server/agents/binaries';
+import { findAgent, findCommand } from '@/server/agents/binaries';
+import { getSetting } from '@/server/db';
 import { redactSecrets } from '@/server/security/redact';
 
 /**
@@ -12,9 +13,59 @@ import { redactSecrets } from '@/server/security/redact';
  */
 
 export const CLI_EXECUTORS = ['claude-code', 'codex', 'opencode'] as const;
-export type CliExecutor = (typeof CLI_EXECUTORS)[number];
+export type BuiltinCliExecutor = (typeof CLI_EXECUTORS)[number];
+/** Owner-defined agents are referenced from a role as "custom:<key>". */
+export type CliExecutor = BuiltinCliExecutor | `custom:${string}`;
+export const CUSTOM_PREFIX = 'custom:';
 
-function argsFor(exec: CliExecutor, cwd: string, outFile: string): string[] {
+/**
+ * Any other command-line agent, configured by the owner. The prompt is never put on the command line
+ * (no shell quoting of task text): it goes to stdin, or to a file whose path replaces {promptFile}.
+ */
+export interface CustomExecutor {
+  key: string;
+  name: string;
+  command: string;
+  args: string[];
+  input: 'stdin' | 'file';
+}
+
+/** Starting points for popular CLIs. Flags change between versions, so they are added as editable entries. */
+export const EXECUTOR_PRESETS: CustomExecutor[] = [
+  { key: 'gemini-cli', name: 'Gemini CLI', command: 'gemini', args: ['--approval-mode', 'auto_edit'], input: 'stdin' },
+  { key: 'qwen-code', name: 'Qwen Code', command: 'qwen', args: ['--approval-mode', 'auto_edit'], input: 'stdin' },
+  { key: 'aider', name: 'Aider', command: 'aider', args: ['--yes-always', '--no-auto-commits', '--no-pretty', '--message-file', '{promptFile}'], input: 'file' },
+];
+
+const KEY_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** Validates owner input (trust boundary): returns a clean list or throws with a readable message. */
+export function cleanCustomExecutors(raw: unknown): CustomExecutor[] {
+  if (!Array.isArray(raw) || raw.length > 30) throw new Error('Send a list of up to 30 agents.');
+  const seen = new Set<string>();
+  return raw.map((r, i) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const key = String(o.key ?? '').trim().toLowerCase();
+    const name = String(o.name ?? '').trim().slice(0, 60);
+    const command = String(o.command ?? '').trim();
+    const args = Array.isArray(o.args) ? o.args.map((a) => String(a)) : [];
+    if (!KEY_RE.test(key) || seen.has(key)) throw new Error(`Agent ${i + 1}: the key must be unique, lowercase letters, digits or dashes.`);
+    if (!name || !command || command.length > 500 || /[\r\n]/.test(command)) throw new Error(`Agent ${i + 1}: name and command are required.`);
+    if (args.length > 40 || args.some((a) => a.length > 500 || /[\r\n]/.test(a))) throw new Error(`Agent ${i + 1}: too many or too long arguments.`);
+    const input = o.input === 'file' ? 'file' : 'stdin';
+    if (input === 'file' && !args.includes('{promptFile}')) throw new Error(`Agent ${i + 1}: "file" input needs a {promptFile} argument.`);
+    seen.add(key);
+    return { key, name, command, args, input };
+  });
+}
+
+export const getCustomExecutors = () => getSetting<CustomExecutor[]>('customExecutors', []);
+
+export function isCliExecutor(e: string | null | undefined): e is CliExecutor {
+  return !!e && ((CLI_EXECUTORS as readonly string[]).includes(e) || (e.startsWith(CUSTOM_PREFIX) && KEY_RE.test(e.slice(CUSTOM_PREFIX.length))));
+}
+
+function argsFor(exec: BuiltinCliExecutor, cwd: string, outFile: string): string[] {
   switch (exec) {
     case 'claude-code':
       return ['-p', '--permission-mode', 'acceptEdits', '--output-format', 'text'];
@@ -26,10 +77,30 @@ function argsFor(exec: CliExecutor, cwd: string, outFile: string): string[] {
 }
 
 export async function runCliExecutor(exec: CliExecutor, cwd: string, prompt: string, log: (l: string) => void, signal?: AbortSignal): Promise<{ ok: boolean; output: string }> {
-  const bin = await findAgent(exec);
-  if (!bin.path || bin.kind !== 'cli') throw new Error(`${exec} CLI is not installed or not found (Settings → Agents). The desktop app cannot run headless tasks.`);
   const outFile = path.join(cwd, '..', `.${path.basename(cwd)}-last-message.txt`);
-  const args = argsFor(exec, cwd, outFile);
+  let binPath: string;
+  let args: string[];
+  let stdinPrompt = prompt;
+  let promptFile: string | null = null;
+  if (exec.startsWith(CUSTOM_PREFIX)) {
+    const def = (await getCustomExecutors()).find((c) => c.key === exec.slice(CUSTOM_PREFIX.length));
+    if (!def) throw new Error(`Agent "${exec}" is not configured any more (Office → Agents).`);
+    const found = findCommand(def.command);
+    if (!found) throw new Error(`${def.name}: command "${def.command}" was not found. Install it or enter its full path (Office → Agents).`);
+    binPath = found;
+    if (def.input === 'file') {
+      promptFile = path.join(cwd, '..', `.${path.basename(cwd)}-prompt.md`);
+      fs.writeFileSync(promptFile, prompt);
+      stdinPrompt = '';
+    }
+    args = def.args.map((a) => a.replaceAll('{cwd}', cwd).replaceAll('{promptFile}', promptFile ?? ''));
+  } else {
+    const bin = await findAgent(exec as BuiltinCliExecutor);
+    if (!bin.path || bin.kind !== 'cli') throw new Error(`${exec} CLI is not installed or not found (Settings → Agents). The desktop app cannot run headless tasks.`);
+    binPath = bin.path;
+    args = argsFor(exec as BuiltinCliExecutor, cwd, outFile);
+  }
+  const bin = { path: binPath };
   const isPs1 = /\.ps1$/i.test(bin.path);
   const isCmd = /\.cmd$/i.test(bin.path);
   const [cmd, full] = isPs1 ? ['powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', bin.path, ...args]] : isCmd ? ['cmd.exe', ['/d', '/s', '/c', bin.path, ...args]] : [bin.path, args];
@@ -45,12 +116,13 @@ export async function runCliExecutor(exec: CliExecutor, cwd: string, prompt: str
     };
     child.stdout.on('data', add);
     child.stderr.on('data', add);
-    child.stdin.write(prompt);
+    child.stdin.write(stdinPrompt);
     child.stdin.end();
     const timer = setTimeout(() => child.kill(), 45 * 60_000);
     signal?.addEventListener('abort', () => child.kill());
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (promptFile) fs.rmSync(promptFile, { force: true });
       let final = out;
       if (exec === 'codex' && fs.existsSync(outFile)) {
         final = `${fs.readFileSync(outFile, 'utf8')}\n\n--- log tail ---\n${out.slice(-4000)}`;

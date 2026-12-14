@@ -69,6 +69,7 @@
     "app": "node scripts/serve.mjs",
     "demo": "node scripts/demo/make-demo.mjs",
     "demo:screenshots": "node scripts/demo/screenshots.mjs",
+    "prepare": "node scripts/prepare.mjs",
     "prepublishOnly": "node scripts/setup.mjs && npm run typecheck && npm test && npm run build",
     "pack:check": "node scripts/pack-check.mjs",
     "prepack": "node scripts/package-externals.mjs",

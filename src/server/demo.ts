@@ -5,7 +5,7 @@
  */
 export const isDemo = (): boolean => process.env.DEVCONTINUITY_DEMO === '1';
 
-export const DEMO_MESSAGE = 'This is the read-only DevContinuity demo with fictional data. Install it on your machine (npx devcontinuity) to import your own agents, connect them and continue sessions.';
+export const DEMO_MESSAGE = 'This is the read-only DevContinuity demo with fictional data. Install it on your machine (npm i -g github:ahmadrashed1999/devcontinuity) to import your own agents, connect them and continue sessions.';
 
 /** GET endpoints that inspect the host or hand out files: off in the demo. */
 const BLOCKED_GET: RegExp[] = [

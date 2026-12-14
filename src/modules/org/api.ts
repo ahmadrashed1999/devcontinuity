@@ -4,6 +4,7 @@ import { getSetting, parseJson, prisma, setSetting } from '@/server/db';
 import { PathError } from '@/server/security/paths';
 import { validateCommand } from '@/server/verify/runner';
 import { abortAll, answerDecision, createCompare, createOrder } from './server/engine';
+import { CLI_EXECUTORS, CUSTOM_PREFIX, EXECUTOR_PRESETS, cleanCustomExecutors, getCustomExecutors } from './server/executors';
 import { seedOrg } from './server/seed';
 import { officeRoutes } from './office-api';
 
@@ -27,7 +28,12 @@ const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max)
 function need(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new PathError(msg);
 }
-const EXECUTORS = ['api', 'claude-code', 'codex', 'opencode'];
+/** "api", a built-in CLI agent, or a custom agent that is still configured. */
+async function validExecutor(e: unknown): Promise<boolean> {
+  const v = String(e);
+  if (v === 'api' || (CLI_EXECUTORS as readonly string[]).includes(v)) return true;
+  return v.startsWith(CUSTOM_PREFIX) && (await getCustomExecutors()).some((c) => c.key === v.slice(CUSTOM_PREFIX.length));
+}
 const AUTONOMY = ['L0', 'L1', 'L2', 'L3'];
 
 export const orgRoutes: [string, string, Handler][] = [
@@ -55,7 +61,7 @@ export const orgRoutes: [string, string, Handler][] = [
   ['POST', 'roles', async (req) => {
     const b = await body(req);
     need(str(b.key) && /^[a-z0-9_]{2,40}$/.test(String(b.key)) && str(b.title) && str(b.departmentId), 'key, title and departmentId are required.');
-    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', reportsToKey: str(b.reportsToKey) ?? null, executor: EXECUTORS.includes(String(b.executor)) ? String(b.executor) : 'api', modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: AUTONOMY.includes(String(b.autonomy)) ? String(b.autonomy) : 'L1', sort: 500 } });
+    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', reportsToKey: str(b.reportsToKey) ?? null, executor: (await validExecutor(b.executor)) ? String(b.executor) : 'api', modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: AUTONOMY.includes(String(b.autonomy)) ? String(b.autonomy) : 'L1', sort: 500 } });
     await audit('owner', 'role.create', role.key);
     return json(role, 201);
   }],
@@ -66,7 +72,7 @@ export const orgRoutes: [string, string, Handler][] = [
     if (typeof b.modelRoute === 'string') data.modelRoute = str(b.modelRoute, 200);
     if (typeof b.enabled === 'boolean') data.enabled = b.enabled;
     if (b.executor !== undefined) {
-      need(EXECUTORS.includes(String(b.executor)), 'Invalid executor.');
+      need(await validExecutor(b.executor), 'Invalid executor.');
       data.executor = b.executor;
     }
     if (b.autonomy !== undefined) {
@@ -80,7 +86,7 @@ export const orgRoutes: [string, string, Handler][] = [
   }],
   ['POST', 'org/executors', async (req) => {
     const b = await body(req);
-    need(EXECUTORS.includes(String(b.executor)), 'Invalid executor.');
+    need(await validExecutor(b.executor), 'Invalid executor.');
     const where = b.scope === 'all' ? { level: 'worker' } : { level: 'worker', autonomy: { in: ['L2', 'L3'] } };
     const r = await prisma().role.updateMany({ where, data: { executor: String(b.executor) } });
     await audit('owner', 'org.executors', String(b.executor), { scope: b.scope, count: r.count });
@@ -122,13 +128,28 @@ export const orgRoutes: [string, string, Handler][] = [
   ['POST', 'compare', async (req) => {
     const b = await body(req);
     const ex = Array.isArray(b.executors) ? b.executors.map(String) : [];
-    need(ex.length === 2 && ex.every((e) => EXECUTORS.includes(e)), 'Choose two executors.');
+    need(ex.length === 2 && (await Promise.all(ex.map(validExecutor))).every(Boolean), 'Choose two executors.');
     return json(await createCompare({ projectId: String(b.projectId), instruction: String(b.instruction ?? ''), executors: [ex[0], ex[1]], roleKey: str(b.roleKey) }), 201);
   }],
   ['GET', 'decisions', async (req) => json(await prisma().decisionRequest.findMany({ where: { status: q(req, 'status') ?? 'pending', kind: q(req, 'kind') ? { in: q(req, 'kind')!.split(',') } : undefined }, orderBy: { createdAt: 'desc' }, take: 100 }))],
   ['POST', 'decisions/:id', async (req, [id]) => {
     const b = await body(req);
     return json(await answerDecision(id, String(b.answer ?? ''), str(b.comment, 4000)));
+  }],
+
+  // ---------- Agents (executors) ----------
+  ['GET', 'executors', async () => json({ builtin: ['api', ...CLI_EXECUTORS], custom: await getCustomExecutors(), presets: EXECUTOR_PRESETS })],
+  ['PUT', 'executors', async (req) => {
+    const b = await body(req);
+    let agents;
+    try {
+      agents = cleanCustomExecutors(b.agents);
+    } catch (e) {
+      throw new PathError((e as Error).message);
+    }
+    await setSetting('customExecutors', agents);
+    await audit('owner', 'org.executors', null, { keys: agents.map((a) => a.key) });
+    return json({ custom: agents });
   }],
 
   // ---------- Control ----------

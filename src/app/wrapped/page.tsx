@@ -172,7 +172,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {t.wrappedCli} <code className="rounded bg-secondary px-1.5 py-0.5" dir="ltr">npx devcontinuity wrapped --{period.kind} {period.key}</code>
+            {t.wrappedCli} <code className="rounded bg-secondary px-1.5 py-0.5" dir="ltr">devcontinuity wrapped --{period.kind} {period.key}</code>
           </p>
         </>
       )}

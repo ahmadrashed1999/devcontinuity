@@ -214,3 +214,31 @@ describe('office API for every employee', () => {
     await prisma().workItem.deleteMany({ where: { id: item.id } });
   });
 });
+
+describe('agents and handoffs', () => {
+  it('validates custom agent definitions at the API boundary', async () => {
+    const { cleanCustomExecutors, isCliExecutor, EXECUTOR_PRESETS } = await import('@/modules/org/server/executors');
+    expect(cleanCustomExecutors(EXECUTOR_PRESETS).map((a) => a.key)).toEqual(['gemini-cli', 'qwen-code', 'aider']);
+    expect(() => cleanCustomExecutors([{ key: 'Bad Key', name: 'x', command: 'x' }])).toThrow(/key/);
+    expect(() => cleanCustomExecutors([{ key: 'a', name: 'A', command: 'a' }, { key: 'a', name: 'B', command: 'b' }])).toThrow(/unique/);
+    expect(() => cleanCustomExecutors([{ key: 'a', name: 'A', command: 'a', input: 'file', args: [] }])).toThrow(/promptFile/);
+    expect(() => cleanCustomExecutors([{ key: 'a', name: 'A', command: 'a\nrm -rf /' }])).toThrow();
+    expect(isCliExecutor('claude-code')).toBe(true);
+    expect(isCliExecutor('custom:gemini-cli')).toBe(true);
+    expect(isCliExecutor('custom:../x')).toBe(false);
+    expect(isCliExecutor('api')).toBe(false);
+  });
+
+  it('gives a task the finished results of the tasks it depends on', async () => {
+    const { prisma } = await import('@/server/db');
+    const { handoffInput } = await import('@/modules/org/server/engine');
+    const db = prisma();
+    const a = await db.workItem.create({ data: { title: 'Write launch copy', roleKey: 'content_writer', status: 'done', result: 'HEADLINE: Ship faster' } });
+    const b = await db.workItem.create({ data: { title: 'Unfinished draft', roleKey: 'designer', status: 'running', result: 'not ready' } });
+    const text = await handoffInput({ dependsOn: JSON.stringify([a.id, b.id]) });
+    expect(text).toContain('Write launch copy (from content_writer)');
+    expect(text).toContain('HEADLINE: Ship faster');
+    expect(text).not.toContain('not ready');
+    expect(await handoffInput({ dependsOn: null })).toBe('');
+  });
+});
