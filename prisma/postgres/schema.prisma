@@ -92,6 +92,8 @@ model Session {
   archivePath           String?
   providerMeta          String?
   importedAt            DateTime  @default(now())
+  /// Server mode: the user who sent this session through the company connector (null for local imports).
+  userId                String?
 
   project Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
   events  Event[]
@@ -102,6 +104,7 @@ model Session {
   @@index([projectId, endedAt])
   @@index([agent, externalId])
   @@index([endedAt])
+  @@index([userId, endedAt])
 }
 
 model Event {
@@ -459,6 +462,8 @@ model WorkItem {
   type           String      @default("document")
   /// Executor override for this item (compare runs); null = the role's executor
   executor       String?
+  /// Server mode: optional person this item is assigned to (MCP / inbox work).
+  assigneeUserId String?
   title          String
   description    String?
   acceptance     String?
@@ -484,24 +489,32 @@ model WorkItem {
 
   @@index([status])
   @@index([orderId])
+  @@index([assigneeUserId, status])
 }
 
 model Run {
-  id         String    @id @default(cuid())
-  workItemId String?
-  roleId     String?
+  id             String    @id @default(cuid())
+  workItemId     String?
+  roleId         String?
   /// work | review | qa | security | plan | summary
-  purpose    String
-  executor   String
-  status     String    @default("running")
-  log        String?
-  output     String?
-  error      String?
-  costUsd    Float     @default(0)
-  startedAt  DateTime  @default(now())
-  finishedAt DateTime?
-  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  role       Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  purpose        String
+  executor       String
+  status         String    @default("running")
+  log            String?
+  output         String?
+  error          String?
+  costUsd        Float     @default(0)
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  /// Server-side runs: SHA-256 of the run-scoped token (falls back to the token's expiry when the run ends).
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  /// ECS task ARN when the run was started in an isolated container.
+  taskArn        String?
+  /// JSON result posted by the remote runner through /api/runs/:id/report.
+  report         String?
+  workItem       WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  role           Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([workItemId])
@@ -612,6 +625,8 @@ model User {
   /// active | disabled
   status      String    @default("active")
   isAdmin     Boolean   @default(false)
+  /// null = inherit the company capture policy; summaries | full overrides it (a company summaries policy wins).
+  captureMode String?
   createdAt   DateTime  @default(now())
   lastSeenAt  DateTime?
 
