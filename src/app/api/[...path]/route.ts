@@ -30,6 +30,7 @@ import { runRoutes } from '@/server/api/runs';
 import { mcpRoutes } from '@/server/api/mcp';
 import { inboxRoutes } from '@/server/api/inbox';
 import { notifyRoutes } from '@/server/api/notify';
+import { setupRoutes } from '@/server/api/setup';
 import type { Handler, Route } from '@/server/api/routes';
 import { DEMO_MESSAGE, demoAllows, isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
@@ -414,7 +415,7 @@ const routes: Route[] = [
   }, { action: 'read' }],
 ];
 
-routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes, ...connectorRoutes, ...runRoutes, ...mcpRoutes, ...inboxRoutes, ...notifyRoutes);
+routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes, ...connectorRoutes, ...runRoutes, ...mcpRoutes, ...inboxRoutes, ...notifyRoutes, ...setupRoutes);
 // Optional AI organization module: its routes only answer while the module is switched on.
 const ORG_HANDLERS = new Set<Handler>(orgRoutes.map((r) => r[2]));
 routes.push(...orgRoutes);

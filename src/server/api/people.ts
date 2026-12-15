@@ -4,6 +4,7 @@ import { currentActor } from '../auth/context';
 import { serverMode } from '../config';
 import { addMembership, inviteUser, listPeople, removeMembership, updateMembership, updatePerson } from '../auth/people';
 import { createApiToken, listApiTokens, revokeApiToken } from '../auth/tokens';
+import { importPeopleCsv } from '../auth/people-csv';
 import { prisma } from '../db';
 import type { Route } from './routes';
 
@@ -31,6 +32,24 @@ export const peopleRoutes: Route[] = [
   ['GET', 'people', async () => {
     needServer();
     return json(await listPeople());
+  }, { action: 'people' }],
+  ['POST', 'people/import', async (req) => {
+    needServer();
+    const b = await body(req);
+    const csv = typeof b.csv === 'string' ? b.csv : '';
+    if (!csv.trim()) throw Object.assign(new Error('Upload a CSV file with name, email, department, title and manager columns.'), { status: 400 });
+    const dryRun = b.dryRun === true;
+    const result = await importPeopleCsv({ csv, dryRun });
+    if (!dryRun && result.ok) {
+      await audit('owner', 'people.import', null, {
+        total: result.total,
+        createdUsers: result.createdUsers,
+        createdRoles: result.createdRoles,
+        updatedRoles: result.updatedRoles,
+        createdDepartments: result.createdDepartments,
+      });
+    }
+    return json(result);
   }, { action: 'people' }],
   ['POST', 'people/invite', async (req) => {
     needServer();
