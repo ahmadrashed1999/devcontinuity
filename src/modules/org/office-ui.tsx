@@ -516,16 +516,15 @@ const inputCls = 'h-9 w-full rounded-lg border border-border bg-background px-2 
 function AgentSelect({ t, value, onChange }: { t: Dict; value: string; onChange: (v: string) => void }) {
   const [info, setInfo] = useState<AgentsInfo | null>(null);
   const [manage, setManage] = useState(false);
-  const reload = useCallback(async () => {
-    try {
-      setInfo(await api<AgentsInfo>('executors'));
-    } catch {
-      setInfo({ builtin: Object.keys(BUILTIN_AGENT_NAMES), custom: [], presets: [] });
-    }
-  }, []);
+  const load = () => api<AgentsInfo>('executors').catch(() => ({ builtin: Object.keys(BUILTIN_AGENT_NAMES), custom: [], presets: [] }));
+  const reload = useCallback(async () => setInfo(await load()), []);
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    let live = true;
+    load().then((v) => live && setInfo(v));
+    return () => {
+      live = false;
+    };
+  }, []);
   const builtin = info?.builtin ?? Object.keys(BUILTIN_AGENT_NAMES);
   const custom = info?.custom ?? [];
   const known = builtin.includes(value) || custom.some((c) => `custom:${c.key}` === value);
