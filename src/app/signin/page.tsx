@@ -4,7 +4,7 @@ import { getPageAuth } from '@/server/auth/page-auth';
 import { serverMode } from '@/server/config';
 import { oidcConfigured } from '@/server/auth/oidc';
 import { smtpConfigured } from '@/server/auth/magic';
-import { ensureDb } from '@/server/db';
+import { ensureDb, getSetting } from '@/server/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +17,15 @@ export default async function SignInPage({ searchParams }: PageProps<'/signin'>)
   const nextRaw = typeof sp.next === 'string' ? sp.next : '/';
   const next = nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/';
   const auth = await getPageAuth();
+  const configured = { alb: !!process.env.DEVCONTINUITY_ALB_ARN?.trim(), oidc: oidcConfigured(), magicLink: smtpConfigured() };
+  const preferred = await getSetting<string>('signInMethod', '');
+  const configuredByMethod = { alb: configured.alb, oidc: configured.oidc, magic: configured.magicLink };
+  const methods = preferred && (preferred === 'alb' || preferred === 'oidc' || preferred === 'magic') && configuredByMethod[preferred]
+    ? { alb: preferred === 'alb', oidc: preferred === 'oidc', magicLink: preferred === 'magic' }
+    : configured;
   return (
     <SignInForm
-      methods={{ mode: 'server', alb: !!process.env.DEVCONTINUITY_ALB_ARN?.trim(), oidc: oidcConfigured(), magicLink: smtpConfigured() }}
+      methods={{ mode: 'server', ...methods }}
       error={error}
       reason={auth.reason}
       next={next}

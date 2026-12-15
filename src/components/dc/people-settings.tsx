@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useT } from './lang';
+import { PeopleCsvImport } from './people-csv-import';
 import type { Dict } from '@/lib/i18n';
 
 interface Membership { id: string; departmentId: string | null; departmentName: string | null; departmentKey: string | null; level: string; createdAt: string }
@@ -134,6 +135,8 @@ export function PeopleSettings() {
           </form>
         </CardContent>
       </Card>
+
+      <PeopleCsvImport onImported={load} />
 
       {data.users.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.peopleNoUsers}</p>

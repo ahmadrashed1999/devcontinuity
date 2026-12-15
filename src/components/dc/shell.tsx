@@ -63,14 +63,18 @@ const ORG_NAV: NavGroup = { group: 'aiOrg', items: [
   { href: '/activity', key: 'activity', icon: Activity },
 ] };
 
-export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null, server = false, inboxCount = 0, children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; server?: boolean; inboxCount?: number; children: ReactNode }) {
-  const baseNav = server
-    ? CORE_NAV.map((g) =>
-        g.group === 'overviewGroup'
-          ? { ...g, items: [...g.items.slice(0, 1), { href: '/inbox', key: 'inbox' as const, icon: Inbox, badge: inboxCount }, ...g.items.slice(1)] }
-          : g,
-      )
-    : CORE_NAV;
+export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null, server = false, inboxCount = 0, companyName = '', children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; server?: boolean; inboxCount?: number; companyName?: string; children: ReactNode }) {
+  const canSetup = !server || !!perms?.admin;
+  const baseNav = CORE_NAV.map((g) => {
+    let items = g.items;
+    if (g.group === 'overviewGroup' && server) {
+      items = [...items.slice(0, 1), { href: '/inbox', key: 'inbox' as const, icon: Inbox, badge: inboxCount }, ...items.slice(1)];
+    }
+    if (g.group === 'dataGroup' && canSetup) {
+      items = [...items, { href: '/setup', key: 'setup' as const, icon: Sparkles }];
+    }
+    return items === g.items ? g : { ...g, items };
+  });
   const NAV = aiOrg ? [...baseNav, ORG_NAV] : baseNav;
   const pathname = usePathname();
   const router = useRouter();
@@ -107,7 +111,7 @@ export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null,
       </div>
       <div className="min-w-0">
         <div className="text-sm font-semibold text-white">DevContinuity</div>
-        <div className="truncate text-[10px] leading-tight text-muted-foreground">{t.appTagline}</div>
+        <div className="truncate text-[10px] leading-tight text-muted-foreground" title={companyName || t.appTagline}>{companyName || t.appTagline}</div>
       </div>
     </Link>
   );
