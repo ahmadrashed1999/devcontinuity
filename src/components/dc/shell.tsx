@@ -3,10 +3,14 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Sparkles, Store, Activity, Archive, ArrowRightLeft, BookMarked, Bot, BookOpen, Building, Building2, CalendarClock, Clock, Crown, DatabaseBackup, DollarSign, FileDiff, FolderKanban, GitBranch, Inbox, LayoutDashboard, ListChecks, MessageSquareText, MessagesSquare, Search, Settings, ShieldCheck, Upload, Languages, ClipboardCheck, Send, Menu, X } from 'lucide-react';
+import { Sparkles, Store, Activity, Archive, ArrowRightLeft, BookMarked, Bot, BookOpen, Building, Building2, CalendarClock, Clock, Crown, DatabaseBackup, DollarSign, FileDiff, FolderKanban, GitBranch, Inbox, LayoutDashboard, ListChecks, LogOut, MessageSquareText, MessagesSquare, Search, Settings, ShieldCheck, Upload, Languages, ClipboardCheck, Send, Menu, UserRound, X } from 'lucide-react';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Dict, Lang } from '@/lib/i18n';
 import { KillSwitch, NotificationBell } from './common';
+
+type ShellAuth = { label: string; name?: string; email?: string; isAdmin: boolean; breakglass?: boolean } | null;
+type ShellPerms = { admin: boolean; people: boolean; org: boolean; costs: boolean; audit: boolean; tokens: boolean; write: boolean } | null;
 
 type NavGroup = { group: keyof Dict; items: { href: string; key: keyof Dict; icon: typeof LayoutDashboard; exact?: boolean }[] };
 
@@ -59,7 +63,7 @@ const ORG_NAV: NavGroup = { group: 'aiOrg', items: [
   { href: '/activity', key: 'activity', icon: Activity },
 ] };
 
-export function Shell({ t, lang, aiOrg, demo = false, children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; children: ReactNode }) {
+export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null, children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; children: ReactNode }) {
   const NAV = aiOrg ? [...CORE_NAV, ORG_NAV] : CORE_NAV;
   const pathname = usePathname();
   const router = useRouter();
@@ -76,7 +80,18 @@ export function Shell({ t, lang, aiOrg, demo = false, children }: { t: Dict; lan
     document.cookie = `dc_lang=${l}; path=/; max-age=31536000; samesite=strict`;
     router.refresh();
   };
+  const signOut = async () => {
+    try {
+      await api('auth/signout', { method: 'POST' });
+    } catch {
+      /* already signed out */
+    }
+    router.replace('/signin');
+    router.refresh();
+  };
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  // The sign-in page has no sidebar or navigation; it renders its own centered card.
+  if (pathname === '/signin') return <div className="min-h-screen">{children}</div>;
 
   const brand = (
     <Link href={aiOrg ? '/owner' : '/'} className="flex min-w-0 items-center gap-2.5">
@@ -162,7 +177,20 @@ export function Shell({ t, lang, aiOrg, demo = false, children }: { t: Dict; lan
             {t.continueCta}
           </Link>
           <NotificationBell />
-          {aiOrg && <KillSwitch />}
+          {aiOrg && (!perms || perms.org) && <KillSwitch />}
+          {auth && (
+            <div className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex">
+              <UserRound className="size-4 shrink-0" />
+              <span className="max-w-44 truncate" title={auth.email ?? auth.label}>
+                {t.signedInAs.replace('{name}', auth.name || auth.email || auth.label)}
+              </span>
+              {!auth.breakglass && (
+                <button type="button" onClick={() => void signOut()} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground" title={t.signOut} aria-label={t.signOut}>
+                  <LogOut className="size-3.5" />
+                </button>
+              )}
+            </div>
+          )}
           <button onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm text-slate-300 hover:bg-secondary" title={lang === 'en' ? 'العربية' : 'English'} aria-label={lang === 'en' ? 'العربية' : 'English'}>
             <Languages className="size-4" />
             <span className="hidden sm:inline">{lang === 'en' ? 'العربية' : 'English'}</span>

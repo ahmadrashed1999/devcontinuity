@@ -5,6 +5,7 @@ import { Features, getFeatures, setFeatures } from '../features';
 import { applyConnect, CONNECT_AGENTS, ConnectAgent, connectionStatus, planConnect } from '../live/connect';
 import { ingestOtlpLogs } from '../live/otlp';
 import { appendLive, listLiveStreams, normalizeAgentId } from '../live/store';
+import type { Route } from './routes';
 
 type Handler = (req: NextRequest, m: string[]) => Promise<Response>;
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -60,19 +61,19 @@ function connectAgent(v: unknown): ConnectAgent {
   return v as ConnectAgent;
 }
 
-export const liveRoutes: [string, string, Handler][] = [
-  ['POST', 'ingest/hook/:agent', hook],
-  ['POST', 'ingest/event', event],
-  ['POST', 'ingest/t/:token/hook/:agent', (req, m) => hook(req, m.slice(1))],
-  ['POST', 'ingest/t/:token/event', event],
-  ['POST', 'otlp', otlp],
-  ['POST', 'otlp/v1/logs', otlp],
-  ['POST', 'otlp/v1/traces', otlp],
-  ['POST', 'otlp/v1/metrics', otlp],
-  ['POST', 'otlp/t/:token', otlp],
-  ['POST', 'otlp/t/:token/v1/logs', otlp],
-  ['POST', 'otlp/t/:token/v1/traces', otlp],
-  ['POST', 'otlp/t/:token/v1/metrics', otlp],
+export const liveRoutes: Route[] = [
+  ['POST', 'ingest/hook/:agent', hook, { action: 'ingest' }],
+  ['POST', 'ingest/event', event, { action: 'ingest' }],
+  ['POST', 'ingest/t/:token/hook/:agent', (req, m) => hook(req, m.slice(1)), { action: 'ingest' }],
+  ['POST', 'ingest/t/:token/event', event, { action: 'ingest' }],
+  ['POST', 'otlp', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/v1/logs', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/v1/traces', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/v1/metrics', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/t/:token', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/t/:token/v1/logs', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/t/:token/v1/traces', otlp, { action: 'ingest' }],
+  ['POST', 'otlp/t/:token/v1/metrics', otlp, { action: 'ingest' }],
 
   // Which agents are connected, and what each one has sent.
   ['GET', 'live/status', async () => {
@@ -91,14 +92,14 @@ export const liveRoutes: [string, string, Handler][] = [
       liveStreams: [...byAgent.entries()].map(([agent, v]) => ({ agent, label: agentLabel(agent), ...v })),
       sessionsByAgent: counts.map((c) => ({ agent: c.agent, label: agentLabel(c.agent), sessions: c._count, lastActivity: c._max.endedAt })),
     });
-  }],
-  ['GET', 'features', async () => json(await getFeatures())],
-  ['PUT', 'features', async (req) => json(await setFeatures(((await readJson(req)) ?? {}) as Partial<Features>))],
+  }, { action: 'read' }],
+  ['GET', 'features', async () => json(await getFeatures()), { action: 'read' }],
+  ['PUT', 'features', async (req) => json(await setFeatures(((await readJson(req)) ?? {}) as Partial<Features>)), { action: 'config' }],
   ['POST', 'live/connect', async (req) => {
     const b = ((await readJson(req)) ?? {}) as Rec;
     const plan = planConnect(connectAgent(b.agent), { telemetry: b.telemetry === true, remove: b.remove === true });
     if (b.apply !== true) return json({ plan: { ...plan, changes: plan.changes.map((c) => ({ file: c.file, description: c.description, exists: c.before != null })) } });
     const res = applyConnect(plan);
     return json({ applied: true, ...res, commands: plan.commands, notes: plan.notes });
-  }],
+  }, { action: 'config' }],
 ];

@@ -140,6 +140,17 @@ Open **http://localhost:3210/office**.
 Employee files live in `data/office/<employee>/`. Deleting the office department or the module
 never deletes those files.
 
+## Company server (server mode)
+
+Personal mode has no sign-in screen: one local owner. In server mode (`DEVCONTINUITY_MODE=server`)
+each person signs in as themselves (load balancer OIDC, app-level OIDC or an email magic link) and
+gets a role per department: Viewer, Member, Manager or Admin. Company admins manage people in
+**Settings → People** (invite, change access levels, disable accounts). Everyone can create and
+revoke personal API tokens in **Settings → API tokens**; `DEVCONTINUITY_API_TOKEN` stays as a
+break-glass admin token for emergencies. Decisions are routed to the department manager (or the
+assigned approver, or admins). See [DEPLOY-AWS.md](DEPLOY-AWS.md) for setup and environment
+variables.
+
 ## Troubleshooting
 
 | Problem | Fix |

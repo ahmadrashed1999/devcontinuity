@@ -23,12 +23,18 @@ import { redactSecrets } from '@/server/security/redact';
 import { extractZipSafely } from '@/server/zip';
 import { v2Routes } from '@/server/api/v2';
 import { liveRoutes } from '@/server/api/live';
+import { authRoutes } from '@/server/api/auth';
+import { peopleRoutes } from '@/server/api/people';
+import type { Handler, Route } from '@/server/api/routes';
 import { DEMO_MESSAGE, demoAllows, isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
 import { orgRoutes } from '@/modules/org/api';
+import { audit } from '@/server/audit';
+import { authFailureMessage, authFailureStatus, resolveActorFromRequest } from '@/server/auth/actor';
+import { getRequestContext, runWithActor, type Actor } from '@/server/auth/context';
+import { can, PERMISSIONS, type PermissionAction } from '@/server/auth/permissions';
 
 type Ctx = { params: Promise<{ path: string[] }> };
-type Handler = (req: NextRequest, m: string[]) => Promise<Response>;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 class HttpError extends Error {
@@ -61,8 +67,8 @@ async function project(id: string) {
   return p;
 }
 
-const routes: [string, string, Handler][] = [
-  ['GET', 'health', async () => json({ ok: true, version: APP_VERSION, ai: await aiStatus() })],
+const routes: Route[] = [
+  ['GET', 'health', async () => json({ ok: true, version: APP_VERSION, ai: await aiStatus() }), { action: 'public' }],
 
   // ---------- Recovery & import ----------
   ['GET', 'inventory', async (req) => {
@@ -83,7 +89,7 @@ const routes: [string, string, Handler][] = [
         return { agent: i.agent, label: i.label, root: i.root, exists: i.exists, assets: i.assets, notes: i.notes.slice(0, 30), unrecoverable: i.unrecoverable, errors: i.errors.slice(0, 30), validation: i.validation, sessionCount: i.sessions.length, subagentCount: i.sessions.filter((s) => s.isSubagent).length, totalBytes: i.sessions.reduce((a, s) => a + (/\.(db|vscdb)$/i.test(s.sourcePath) ? 0 : s.size), 0), alreadyImported: imported, changedSinceImport: changed, newSessions: i.sessions.length - imported - changed, projectDirs: i.projectDirs.sort((a, b) => (b.lastWrite?.getTime() ?? 0) - (a.lastWrite?.getTime() ?? 0)).slice(0, 300) };
       }),
     );
-  }],
+  }, { action: 'config' }],
   ['POST', 'import', async (req) => {
     const b = await body(req);
     const agents = Array.isArray(b.agents) ? (b.agents.filter((a) => AGENT_IDS.includes(String(a))) as AgentId[]) : undefined;
@@ -94,7 +100,7 @@ const routes: [string, string, Handler][] = [
     }
     const id = await startJob('import', (h) => runImport({ agents, force: b.force === true, includeAssets: b.includeAssets !== false, extraRoots, onlyExtraRoots: b.onlyRoot === true }, h), { exclusive: true });
     return json({ jobId: id }, 202);
-  }],
+  }, { action: 'config' }],
   ['POST', 'upload', async (req) => {
     const form = await req.formData();
     const file = form.get('file');
@@ -122,13 +128,13 @@ const routes: [string, string, Handler][] = [
     }
     const jobId = await startJob('import', (h) => runImport({ agents: [agent], extraRoots: { [agent]: [root] }, onlyExtraRoots: true, fallbackProjectId: projectId }, h), { exclusive: true });
     return json({ jobId, savedTo: root }, 202);
-  }],
-  ['GET', 'jobs', async () => json(await prisma().job.findMany({ orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, type: true, status: true, progress: true, total: true, message: true, error: true, createdAt: true, finishedAt: true } }))],
+  }, { action: 'config' }],
+  ['GET', 'jobs', async () => json(await prisma().job.findMany({ orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, type: true, status: true, progress: true, total: true, message: true, error: true, createdAt: true, finishedAt: true } })), { action: 'read' }],
   ['GET', 'jobs/:id', async (_r, [id]) => {
     const j = await getJob(id);
     return j ? json(j) : json({ error: 'Job not found.' }, 404);
-  }],
-  ['POST', 'jobs/:id/cancel', async (_r, [id]) => json({ cancelled: cancelJob(id) })],
+  }, { action: 'read' }],
+  ['POST', 'jobs/:id/cancel', async (_r, [id]) => json({ cancelled: cancelJob(id) }), { action: 'write' }],
   ['GET', 'jobs/:id/stream', async (req, [id]) => {
     const first = await getJob(id);
     if (!first) return json({ error: 'Job not found.' }, 404);
@@ -174,11 +180,11 @@ const routes: [string, string, Handler][] = [
       },
     });
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' } });
-  }],
+  }, { action: 'read' }],
 
   // ---------- Projects ----------
-  ['GET', 'projects', async () => json(await prisma().project.findMany({ orderBy: { lastActivityAt: 'desc' }, include: { _count: { select: { sessions: true, tasks: true } } } }))],
-  ['GET', 'projects/:id', async (_r, [id]) => json(await project(id))],
+  ['GET', 'projects', async () => json(await prisma().project.findMany({ orderBy: { lastActivityAt: 'desc' }, include: { _count: { select: { sessions: true, tasks: true } } } })), { action: 'read' }],
+  ['GET', 'projects/:id', async (_r, [id]) => json(await project(id)), { action: 'read' }],
   ['PATCH', 'projects/:id', async (req, [id]) => {
     const b = await body(req);
     await project(id);
@@ -187,30 +193,30 @@ const routes: [string, string, Handler][] = [
     if (typeof b.description === 'string') data.description = b.description.slice(0, 5000);
     if (typeof b.archived === 'boolean') data.archived = b.archived;
     return json(await prisma().project.update({ where: { id }, data }));
-  }],
+  }, { action: 'write' }],
   ['GET', 'projects/:id/git', async (_r, [id]) => {
     const p = await project(id);
     if (!p.pathVerified) return json({ isRepo: false, error: 'The project folder is not known.' });
     const state = await getGitState(p.rootPath);
     await prisma().project.update({ where: { id }, data: { gitState: JSON.stringify(state), gitCheckedAt: new Date(), isGitRepo: state.isRepo } });
     return json(state);
-  }],
+  }, { action: 'read' }],
   ['GET', 'projects/:id/diff', async (req, [id]) => {
     const p = await project(id);
     if (!p.pathVerified) bad('The project folder is not known.');
     return json(await getDiff(p.rootPath, { file: q(req, 'file'), staged: q(req, 'staged') === '1' }));
-  }],
+  }, { action: 'read' }],
   ['POST', 'projects/:id/docs', async (_r, [id]) => {
     await project(id);
     const docs = await generateProjectDocs(id);
     return json({ generated: docs.map((d) => d.docType), dir: docs[0]?.dir });
-  }],
+  }, { action: 'write' }],
   ['PUT', 'projects/:id/docs/:type', async (req, [id, type]) => {
     const b = await body(req);
     if (typeof b.content !== 'string') bad('content is required.');
     const doc = await prisma().knowledgeDoc.upsert({ where: { projectId_docType: { projectId: id, docType: type } }, create: { projectId: id, docType: type, content: String(b.content), source: 'manual' }, update: { content: String(b.content), source: 'manual', generatedAt: new Date() } });
     return json(doc);
-  }],
+  }, { action: 'write' }],
 
   // ---------- Sessions ----------
   ['GET', 'sessions', async (req) => {
@@ -224,13 +230,13 @@ const routes: [string, string, Handler][] = [
     const skip = Number(q(req, 'offset')) || 0;
     const [rows, total] = await Promise.all([prisma().session.findMany({ where, orderBy: { endedAt: 'desc' }, take, skip, include: { project: { select: { name: true } } } }), prisma().session.count({ where })]);
     return json({ total, rows });
-  }],
+  }, { action: 'read' }],
   ['GET', 'sessions/:id', async (_r, [id]) => {
     const s = await prisma().session.findUnique({ where: { id }, include: { project: { select: { id: true, name: true } } } });
     if (!s) throw new HttpError(404, 'Session not found.');
     const subagents = await prisma().session.findMany({ where: { agent: s.agent, parentExternalId: s.externalId, isSubagent: true }, select: { id: true, title: true, subagentId: true, eventCount: true, endState: true } });
     return json({ ...s, providerMeta: parseJson(s.providerMeta, {}), models: parseJson(s.models, []), subagents });
-  }],
+  }, { action: 'read' }],
   ['GET', 'sessions/:id/events', async (req, [id]) => {
     const kinds = (q(req, 'kinds') ?? '').split(',').filter((k) => /^[a-z_]+$/.test(k));
     const where: Record<string, unknown> = { sessionId: id };
@@ -242,34 +248,34 @@ const routes: [string, string, Handler][] = [
     const take = Math.min(Number(q(req, 'limit')) || 200, 1000);
     const rows = await prisma().event.findMany({ where, orderBy: { seq: 'asc' }, take });
     return json({ rows: rows.map((e) => ({ ...e, meta: parseJson(e.meta, null) })), hasMore: rows.length === take });
-  }],
-  ['GET', 'sessions/:id/raw/:seq', async (_r, [id, seq]) => json(await rawRecord(id, Number(seq)))],
-  ['GET', 'sessions/:id/export', async (req, [id]) => exportSession(id, (q(req, 'format') ?? 'markdown') as 'json' | 'jsonl' | 'markdown')],
+  }, { action: 'read' }],
+  ['GET', 'sessions/:id/raw/:seq', async (_r, [id, seq]) => json(await rawRecord(id, Number(seq))), { action: 'read' }],
+  ['GET', 'sessions/:id/export', async (req, [id]) => exportSession(id, (q(req, 'format') ?? 'markdown') as 'json' | 'jsonl' | 'markdown'), { action: 'read' }],
 
   // ---------- Continue with another agent ----------
   ['GET', 'resume', async (req) => {
     const ctx = await buildResumeContext({ projectId: q(req, 'projectId'), sessionId: q(req, 'sessionId') });
     const agent = q(req, 'agent') ?? 'generic';
     return json({ prompt: renderContinuationPrompt(ctx, agent), context: { project: ctx.project, focus: ctx.focus, taskCounts: ctx.taskCounts, nextSteps: ctx.nextSteps, git: ctx.git ? { branch: ctx.git.branch, changes: ctx.git.counts.total, head: ctx.git.head } : null } });
-  }],
-  ['GET', 'handoffs', async (req) => json(await prisma().handoff.findMany({ where: { projectId: q(req, 'projectId') }, orderBy: { createdAt: 'desc' }, take: 50, include: { project: { select: { name: true } } } }))],
+  }, { action: 'read' }],
+  ['GET', 'handoffs', async (req) => json(await prisma().handoff.findMany({ where: { projectId: q(req, 'projectId') }, orderBy: { createdAt: 'desc' }, take: 50, include: { project: { select: { name: true } } } })), { action: 'read' }],
   ['POST', 'handoffs/preview', async (req) => {
     const b = await body(req);
     return json(await previewHandoff({ projectId: typeof b.projectId === 'string' ? b.projectId : undefined, sessionId: typeof b.sessionId === 'string' ? b.sessionId : undefined, targetAgent: typeof b.targetAgent === 'string' ? b.targetAgent : 'generic' }));
-  }],
+  }, { action: 'read' }],
   ['POST', 'handoffs', async (req) => {
     const b = await body(req);
     // Choices from the "review before sharing" step: replaced file texts, or null to leave a file out.
     const overrides = b.overrides && typeof b.overrides === 'object' ? Object.fromEntries(Object.entries(b.overrides as Record<string, unknown>).filter(([, v]) => v === null || typeof v === 'string')) as Record<string, string | null> : undefined;
     const h = await createHandoff({ projectId: typeof b.projectId === 'string' ? b.projectId : undefined, sessionId: typeof b.sessionId === 'string' ? b.sessionId : undefined, targetAgent: typeof b.targetAgent === 'string' ? b.targetAgent : 'generic', overrides });
     return json({ id: h.id, dirPath: h.dirPath, zipPath: h.zipPath, files: h.fileNames, prompt: h.prompt }, 201);
-  }],
+  }, { action: 'write' }],
   ['GET', 'handoffs/:id/download', async (_r, [id]) => {
     const h = await prisma().handoff.findUnique({ where: { id } });
     if (!h?.zipPath || !fs.existsSync(h.zipPath) || !isInside(h.zipPath, dataPath('handoffs'))) throw new HttpError(404, 'Handoff ZIP not found.');
     return fileResponse(h.zipPath, path.basename(h.zipPath));
-  }],
-  ['POST', 'handoffs/:id/dropin', async (_r, [id]) => json(await dropInHandoff(id))],
+  }, { action: 'read' }],
+  ['POST', 'handoffs/:id/dropin', async (_r, [id]) => json(await dropInHandoff(id)), { action: 'write' }],
 
   // ---------- Tasks ----------
   ['GET', 'tasks', async (req) => {
@@ -279,13 +285,13 @@ const routes: [string, string, Handler][] = [
     const take = Math.min(Number(q(req, 'limit')) || 100, 500);
     const [rows, total] = await Promise.all([prisma().task.findMany({ where, orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }], take, skip: Number(q(req, 'offset')) || 0, include: { project: { select: { name: true } } } }), prisma().task.count({ where })]);
     return json({ total, rows });
-  }],
+  }, { action: 'read' }],
   ['POST', 'tasks', async (req) => {
     const b = await body(req);
     if (typeof b.title !== 'string' || !b.title.trim()) bad('title is required.');
     const status = TASK_STATUSES.includes(b.status as never) ? String(b.status) : 'pending';
     return json(await prisma().task.create({ data: { title: String(b.title).slice(0, 300), description: typeof b.description === 'string' ? b.description : null, projectId: typeof b.projectId === 'string' ? b.projectId : null, status: status === 'completed' ? 'requires_verification' : status, priority: PRIORITIES.includes(b.priority as never) ? String(b.priority) : 'medium', source: 'manual', manualOverride: true, dependencies: Array.isArray(b.dependencies) ? JSON.stringify(b.dependencies) : null, relatedFiles: Array.isArray(b.relatedFiles) ? JSON.stringify(b.relatedFiles) : null, evidence: JSON.stringify([{ type: 'manual_note', detail: 'Created manually.' }]) } }), 201);
-  }],
+  }, { action: 'write' }],
   ['PATCH', 'tasks/:id', async (req, [id]) => {
     const b = await body(req);
     const t = await prisma().task.findUnique({ where: { id } });
@@ -314,16 +320,16 @@ const routes: [string, string, Handler][] = [
     if (typeof b.note === 'string' && b.note.trim()) evidence.push({ type: 'manual_note', detail: redactSecrets(b.note.trim().slice(0, 2000)), at: new Date().toISOString() });
     data.evidence = JSON.stringify(evidence);
     return json(await prisma().task.update({ where: { id }, data }));
-  }],
+  }, { action: 'write' }],
 
   // ---------- Knowledge ----------
-  ['GET', 'knowledge', async (req) => json(await prisma().knowledgeItem.findMany({ where: { projectId: q(req, 'projectId'), kind: q(req, 'kind') }, orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }], take: 300, include: { project: { select: { name: true } } } }))],
+  ['GET', 'knowledge', async (req) => json(await prisma().knowledgeItem.findMany({ where: { projectId: q(req, 'projectId'), kind: q(req, 'kind') }, orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }], take: 300, include: { project: { select: { name: true } } } })), { action: 'read' }],
   ['POST', 'knowledge', async (req) => {
     const b = await body(req);
     if (typeof b.projectId !== 'string' || typeof b.title !== 'string' || typeof b.body !== 'string') bad('projectId, title and body are required.');
     const kind = ['decision', 'issue', 'note', 'memory', 'plan', 'summary'].includes(String(b.kind)) ? String(b.kind) : 'note';
     return json(await prisma().knowledgeItem.create({ data: { projectId: String(b.projectId), kind, title: String(b.title).slice(0, 200), body: String(b.body).slice(0, 50_000), source: 'manual', status: typeof b.status === 'string' ? b.status : null, occurredAt: new Date() } }), 201);
-  }],
+  }, { action: 'write' }],
   ['PATCH', 'knowledge/:id', async (req, [id]) => {
     const b = await body(req);
     const data: Record<string, unknown> = {};
@@ -331,13 +337,13 @@ const routes: [string, string, Handler][] = [
     if (typeof b.body === 'string') data.body = b.body.slice(0, 50_000);
     if (typeof b.status === 'string') data.status = b.status;
     return json(await prisma().knowledgeItem.update({ where: { id }, data }));
-  }],
+  }, { action: 'write' }],
 
   // ---------- Search ----------
-  ['GET', 'search', async (req) => json(await globalSearch(q(req, 'q') ?? '', { projectId: q(req, 'projectId'), agent: q(req, 'agent'), kinds: q(req, 'kinds')?.split(','), limit: Number(q(req, 'limit')) || 40, offset: Number(q(req, 'offset')) || 0 }))],
+  ['GET', 'search', async (req) => json(await globalSearch(q(req, 'q') ?? '', { projectId: q(req, 'projectId'), agent: q(req, 'agent'), kinds: q(req, 'kinds')?.split(','), limit: Number(q(req, 'limit')) || 40, offset: Number(q(req, 'offset')) || 0 })), { action: 'read' }],
 
   // ---------- Settings & AI ----------
-  ['GET', 'settings', async () => json({ aiConsent: await getSetting('aiConsent', false), aiModel: await getSetting('aiModel', ''), agentRoots: await getSetting('agentRoots', {}), ai: await aiStatus(), adapters: ADAPTERS.map((a) => ({ id: a.id, label: a.label, capabilities: a.capabilities, defaultRoots: a.defaultRoots() })) })],
+  ['GET', 'settings', async () => json({ aiConsent: await getSetting('aiConsent', false), aiModel: await getSetting('aiModel', ''), agentRoots: await getSetting('agentRoots', {}), ai: await aiStatus(), adapters: ADAPTERS.map((a) => ({ id: a.id, label: a.label, capabilities: a.capabilities, defaultRoots: a.defaultRoots() })) }), { action: 'read' }],
   ['PUT', 'settings', async (req) => {
     const b = await body(req);
     if (typeof b.aiConsent === 'boolean') await setSetting('aiConsent', b.aiConsent);
@@ -354,14 +360,14 @@ const routes: [string, string, Handler][] = [
       await setSetting('agentRoots', clean);
     }
     return json({ ok: true });
-  }],
-  ['GET', 'ai/models', async () => json(await listModels())],
-  ['POST', 'ai/test', async () => json(await testConnection())],
-  ['POST', 'ai/session/:id', async (_r, [id]) => json(await analyzeSession(id))],
-  ['POST', 'ai/project/:id', async (_r, [id]) => json(await analyzeProject(id))],
+  }, { action: 'config' }],
+  ['GET', 'ai/models', async () => json(await listModels()), { action: 'read' }],
+  ['POST', 'ai/test', async () => json(await testConnection()), { action: 'config' }],
+  ['POST', 'ai/session/:id', async (_r, [id]) => json(await analyzeSession(id)), { action: 'analyze' }],
+  ['POST', 'ai/project/:id', async (_r, [id]) => json(await analyzeProject(id)), { action: 'analyze' }],
 
   // ---------- Backups ----------
-  ['GET', 'backups', async () => json((await prisma().backup.findMany({ orderBy: { createdAt: 'desc' } })).map((b) => ({ ...b, exists: fs.existsSync(b.filePath) })))],
+  ['GET', 'backups', async () => json((await prisma().backup.findMany({ orderBy: { createdAt: 'desc' } })).map((b) => ({ ...b, exists: fs.existsSync(b.filePath) }))), { action: 'config' }],
   ['POST', 'backups', async (req) => {
     const b = await body(req);
     const jobId = await startJob('backup', async (h) => {
@@ -371,29 +377,30 @@ const routes: [string, string, Handler][] = [
       return r;
     }, { exclusive: true });
     return json({ jobId }, 202);
-  }],
+  }, { action: 'config' }],
   ['POST', 'backups/:id/restore', async (req, [id]) => {
     const b = await body(req);
     if (b.confirm !== 'RESTORE') bad('Send {"confirm":"RESTORE"} to restore. The current database will be kept in data/pre-restore.');
     const row = await prisma().backup.findUnique({ where: { id } });
     if (!row || !fs.existsSync(row.filePath)) throw new HttpError(404, 'Backup file not found.');
     return json(await restoreBackup(row.filePath));
-  }],
+  }, { action: 'config' }],
   ['GET', 'backups/:id/download', async (_r, [id]) => {
     const row = await prisma().backup.findUnique({ where: { id } });
     if (!row || !fs.existsSync(row.filePath) || !isInside(row.filePath, dataPath('backups'))) throw new HttpError(404, 'Backup file not found.');
     return fileResponse(row.filePath, path.basename(row.filePath));
-  }],
+  }, { action: 'config' }],
   ['GET', 'agents', async () => {
     const counts = await prisma().session.groupBy({ by: ['agent'], _count: true, _max: { endedAt: true } });
     return json(ADAPTERS.map((a) => ({ id: a.id, label: AGENT_LABELS[a.id], capabilities: a.capabilities, defaultRoots: a.defaultRoots(), sessions: counts.find((c) => c.agent === a.id)?._count ?? 0, lastActivity: counts.find((c) => c.agent === a.id)?._max.endedAt ?? null })));
-  }],
+  }, { action: 'read' }],
 ];
 
-routes.push(...v2Routes, ...liveRoutes);
+routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes);
 // Optional AI organization module: its routes only answer while the module is switched on.
 const ORG_HANDLERS = new Set<Handler>(orgRoutes.map((r) => r[2]));
 routes.push(...orgRoutes);
+export const allRoutes: Route[] = routes;
 
 /** From the phone (via the Cloudflare tunnel) the API is read-only, except answering decisions when the owner allows it. */
 async function remoteAllowed(method: string, segs: string[]): Promise<boolean> {
@@ -403,8 +410,8 @@ async function remoteAllowed(method: string, segs: string[]): Promise<boolean> {
   return false;
 }
 
-function match(method: string, segs: string[]): { h: Handler; m: string[] } | null {
-  for (const [rm, pattern, h] of routes) {
+function match(method: string, segs: string[]): { h: Handler; m: string[]; pattern: string; access: Route[3] } | null {
+  for (const [rm, pattern, h, access] of routes) {
     if (rm !== method) continue;
     const ps = pattern.split('/');
     if (ps.length !== segs.length) continue;
@@ -417,7 +424,7 @@ function match(method: string, segs: string[]): { h: Handler; m: string[] } | nu
         break;
       }
     }
-    if (ok) return { h, m };
+    if (ok) return { h, m, pattern, access };
   }
   return null;
 }
@@ -434,7 +441,7 @@ async function health(): Promise<Response> {
   }
 }
 
-async function dispatch(method: string, req: NextRequest, ctx: Ctx): Promise<Response> {
+export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Promise<Response> {
   const { path: segs } = await ctx.params;
   if (method === 'GET' && segs.length === 1 && segs[0] === 'health') return health();
   const found = match(method, segs);
@@ -444,7 +451,43 @@ async function dispatch(method: string, req: NextRequest, ctx: Ctx): Promise<Res
     await ensureDb();
     if (ORG_HANDLERS.has(found.h) && !(await aiOrgEnabled())) return json({ error: 'The AI organization module is switched off (Settings → Features).' }, 404);
     if (req.headers.get('x-dc-remote') === '1' && !(await remoteAllowed(method, segs))) return json({ error: 'Remote access is read-only. Do this from the PC, or allow remote approvals in Settings.' }, 403);
-    return await found.h(req, found.m);
+
+    const rule = (PERMISSIONS as Record<string, { departmentScoped: boolean; public?: boolean }>)[found.access.action as PermissionAction];
+    if (!rule || !found.access || typeof found.access.action !== 'string') return json({ error: 'This route has no permission declared.' }, 403);
+    if (!serverMode()) {
+      // Personal mode: one local owner, admin of everything. Unchanged behaviour.
+      return await found.h(req, found.m);
+    }
+
+    let actor: Actor;
+    if (rule.public) {
+      const resolved = await resolveActorFromRequest(req);
+      actor = resolved.actor ?? { kind: 'system', isAdmin: false, label: 'anonymous' };
+    } else {
+      const resolved = await resolveActorFromRequest(req);
+      if (!resolved.actor) return json({ error: authFailureMessage(resolved.reason) }, authFailureStatus(resolved.reason));
+      actor = resolved.actor;
+    }
+    if (!rule.public) {
+      if (rule.departmentScoped) {
+        const deptId = found.access.department ? await found.access.department(req, found.m) : null;
+        if (!deptId) return json({ error: 'Department not found, or no department was given.' }, 403);
+        if (!can(actor, found.access.action, deptId)) return json({ error: 'You do not have access to this department.' }, 403);
+      } else if (!can(actor, found.access.action)) {
+        return json({ error: 'You do not have permission to do that.' }, 403);
+      }
+    }
+    return await runWithActor(actor, async () => {
+      // Public auth routes do their own audit (with the user they resolved).
+      const res = await found.h(req, found.m);
+      const requestCtx = getRequestContext();
+      if (rule.public) {
+        requestCtx!.audited = true; // public auth handlers audit themselves
+      } else if (!requestCtx!.audited && res.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && found.access.action !== 'ingest') {
+        await audit(actor.label, `api.${method.toLowerCase()}`, `/${segs.join('/')}`, { route: found.pattern, status: res.status });
+      }
+      return res;
+    });
   } catch (e) {
     const err = e as Error & { status?: number };
     const status = e instanceof HttpError || e instanceof AiError || e instanceof PathError ? (err.status ?? 400) : typeof err.status === 'number' ? err.status : 500;

@@ -63,9 +63,31 @@ To update: build and push a new image (use a new `image_tag` for an easy rollbac
 
 ## Who can get in
 
-- **People** sign in at the load balancer with your identity provider. The app checks the signature of the `x-amzn-oidc-data` header on every request, so a request that did not pass through your load balancer is refused. Anyone your identity provider lets into the OIDC app can use DevContinuity: limit the app to the right group in the identity provider. Per-person accounts, roles (Admin, Manager, Member, Viewer) and per-person tokens come in a later release.
-- **Scripts and agents** (CLI, MCP, hooks) send `Authorization: Bearer <token>`. The token is `DEVCONTINUITY_API_TOKEN` in the app secret (`terraform output app_secret_arn`). Treat it like a password.
-- Only the configured host name is served. `/api/health` is open so the load balancer can check the containers; it returns only `ok`, the version and the mode.
+- **People** sign in as individual users and have access levels (Admin, Manager, Member, Viewer)
+  per department; a company-wide membership applies to every department.
+  - With the load balancer OIDC set up by the Terraform, people sign in at the load balancer. The
+    app verifies the `x-amzn-oidc-data` header on every request and takes the email and name from
+    its claims. A new email gets an account automatically only when `DEVCONTINUITY_AUTO_JOIN=1`,
+    its domain is listed in `DEVCONTINUITY_ALLOWED_DOMAINS`, or it is in
+    `DEVCONTINUITY_ADMIN_EMAILS`; otherwise the person sees "ask an admin to invite you" and a
+    company admin invites them in **Settings → People**.
+  - Without the load balancer, configure app-level OIDC (`DEVCONTINUITY_OIDC_ISSUER`,
+    `DEVCONTINUITY_OIDC_CLIENT_ID`, `DEVCONTINUITY_OIDC_CLIENT_SECRET`) and/or email magic links
+    (`DEVCONTINUITY_SMTP_*`). The `/signin` page shows the available methods.
+  - The first admins are the emails in `DEVCONTINUITY_ADMIN_EMAILS` (comma-separated); they become
+    admins on first sign-in. Admins manage people (invite, change levels, disable) and settings.
+  - Sessions are HttpOnly, Secure, SameSite=Lax cookies; only their SHA-256 is stored in Postgres.
+    Signing out deletes the session. Sessions expire after 30 days.
+- **People's scripts and agents** use personal API tokens created in **Settings → API tokens**
+  (kind user/connector/agent, optional expiry, revocable). The token is shown once; only its
+  SHA-256 and last 4 characters are stored.
+- **Break-glass token:** `DEVCONTINUITY_API_TOKEN` in the app secret
+  (`terraform output app_secret_arn`) is still accepted as an admin bearer token for emergencies.
+  Treat it like a password and rotate it if needed. On docker compose (listed localhost without a
+  load balancer) it is also used for the local break-glass browser session.
+- Only the configured host name is served. `/api/health`, `/signin` and `/api/auth/*` are public;
+  everything else needs a sign-in or a token. `/api/health` returns only `ok`, the version and the
+  mode.
 
 ## Configuration reference
 
@@ -76,12 +98,29 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DEVCONTINUITY_MODE` | yes | `server` |
 | `DATABASE_URL` | yes | `postgresql://…` connection string |
 | `DEVCONTINUITY_PUBLIC_HOST` | yes | Host names to serve, comma-separated (for example `ai.example.com`) |
-| `DEVCONTINUITY_API_TOKEN` | yes | Bearer token for API clients; the same for every copy |
-| `DEVCONTINUITY_VAULT_KEY` | yes | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts the AI provider keys stored in the database. Never change it after setup: stored keys could no longer be read |
-| `DEVCONTINUITY_ALB_ARN` | on AWS | ARN of the load balancer that signs people in. Without it, only a listed `localhost` is served (docker compose) |
+| `DEVCONTINUITY_API_TOKEN` | yes | Break-glass admin bearer token for API clients; the same for every copy |
+| `DEVCONTINUITY_VAULT_KEY` | yes | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts the AI provider keys and OIDC state cookies. Never change it after setup without re-encrypting (see CHANGELOG/roadmap for the re-encrypt command) |
+| `DEVCONTINUITY_ALB_ARN` | on AWS | ARN of the load balancer that signs people in. Without it, people use app-level OIDC or magic links (or listed localhost gets the break-glass cookie for docker compose) |
+| `DEVCONTINUITY_ADMIN_EMAILS` | no | Comma-separated emails that become company admins on first sign-in; can always bootstrap an account |
+| `DEVCONTINUITY_ALLOWED_DOMAINS` | no | Comma-separated email domains that get an account automatically on first sign-in |
+| `DEVCONTINUITY_AUTO_JOIN` | no | `1` lets any email that signs in get an account |
+| `DEVCONTINUITY_OIDC_ISSUER` | no | App-level OIDC issuer URL (when not using the ALB) |
+| `DEVCONTINUITY_OIDC_CLIENT_ID` | no | App-level OIDC client ID |
+| `DEVCONTINUITY_OIDC_CLIENT_SECRET` | no | App-level OIDC client secret |
+| `DEVCONTINUITY_OIDC_REDIRECT_URI` | no | Override redirect URI (default `<origin>/api/auth/oidc/callback`) |
+| `DEVCONTINUITY_SMTP_HOST` | no | SMTP host for email magic links |
+| `DEVCONTINUITY_SMTP_PORT` | no | SMTP port (default 587; 465 uses TLS) |
+| `DEVCONTINUITY_SMTP_SECURE` | no | `1` forces TLS (automatic for port 465) |
+| `DEVCONTINUITY_SMTP_USER` / `DEVCONTINUITY_SMTP_PASS` | no | SMTP credentials |
+| `DEVCONTINUITY_SMTP_FROM` | no | From address for sign-in emails (defaults to SMTP user) |
+| `DEVCONTINUITY_PUBLIC_URL` | no | Public base URL used in sign-in emails and OIDC redirects |
 | `DEVCONTINUITY_S3_BUCKET` | no | Keep office files in this bucket (credentials from the AWS default chain, for example the ECS task role). Without it they stay in the data folder |
 | `DEVCONTINUITY_S3_PREFIX` | no | Key prefix inside the bucket |
 | `DEVCONTINUITY_DATA_DIR` | no | Data folder; `/data` in the image (EFS on AWS) |
+
+Personal API tokens are created in **Settings → API tokens**; people are managed in **Settings →
+People** by company admins. The Terraform does not set the optional sign-in variables yet; add
+them to the app secret if you use app-level OIDC, magic links or auto-join domains.
 
 AI provider keys are entered in **Settings → AI providers** as in personal mode. They are stored encrypted in Postgres with the vault key.
 
@@ -105,7 +144,7 @@ Two web copies and one worker at 1 vCPU / 2 GB, a Multi-AZ `db.t4g.medium` and t
 
 ## Known limits of this release
 
-- People are not yet separate users inside the app: everyone who passes single sign-on acts as the owner.
+- The Terraform does not yet set the optional people/sign-in variables (admin emails, allowed domains, app-level OIDC, SMTP); add them to the app secret when you need them.
 - Live progress of a long job (for example an import) streams from the copy that runs it; the load balancer keeps each browser on one copy (sticky sessions), and a page reload shows the stored progress if the copy changes.
 - Importing agent data from the server's own disk does not apply in server mode; employee machines send their data with the company connector (coming in a later release).
 - Encryption uses AWS-managed keys. Customer-managed KMS keys, retention rules and per-department cost dashboards are planned.

@@ -280,8 +280,10 @@ An experimental module where a "CEO" agent plans your requests and AI workers ca
 ## Company server (AWS)
 
 Companies can run DevContinuity as a shared server in their own AWS account: Postgres, S3, any
-number of web and worker copies, and single sign-on with Microsoft Entra ID, Okta or Google
-Workspace at the load balancer. Personal mode stays exactly as it is. See
+number of web and worker copies, and per-person accounts with single sign-on (Microsoft Entra ID,
+Okta or Google Workspace at the load balancer, app-level OIDC, or email magic links). People have
+department-level roles (Admin, Manager, Member, Viewer), personal API tokens that can be revoked,
+and approvals routed to the right approver. Personal mode stays exactly as it is. See
 [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
 
 ## Hosted demo

@@ -112,14 +112,22 @@ async function defaultFetchKey(url: string): Promise<string> {
   return res.text();
 }
 
+const SESSION_COOKIE = 'dc_session';
+const sessionWellFormed = (v: string | undefined) => !!v && /^[A-Za-z0-9_-]{32,128}$/.test(v);
+const bearerWellFormed = (v: string | undefined) => !!v && /^[A-Za-z0-9._~+/=-]{20,500}$/.test(v);
+
 /**
  * Server mode (DEVCONTINUITY_MODE=server):
  * - Only the host names in DEVCONTINUITY_PUBLIC_HOST are served (localhost only if listed there).
  * - /api/health is open for the load balancer's health checks.
+ * - /signin and /api/auth/* are public (sign-in itself: ALB OIDC, app OIDC, email magic link).
  * - Browsers are signed in by the ALB (OIDC with the company's identity provider) when
- *   DEVCONTINUITY_ALB_ARN is set; API clients send "Authorization: Bearer <DEVCONTINUITY_API_TOKEN>".
- * - Without DEVCONTINUITY_ALB_ARN (docker compose on a laptop) a listed localhost gets the token cookie,
- *   as in personal mode. Per-user sign-in replaces this in a later phase.
+ *   DEVCONTINUITY_ALB_ARN is set; the proxy verifies the header and forwards the email/name in
+ *   internal x-dc-alb-* headers. API clients send a bearer token; browsers send the dc_session
+ *   cookie. The proxy only checks that a session cookie or bearer token is present and
+ *   well-formed; the API router resolves it against the database and checks permissions.
+ * - Without DEVCONTINUITY_ALB_ARN (docker compose on a laptop) a listed localhost gets the
+ *   break-glass token cookie, as in personal mode.
  */
 async function serverProxy(req: NextRequest, host: string, hostname: string): Promise<NextResponse> {
   const path = req.nextUrl.pathname;
@@ -128,10 +136,28 @@ async function serverProxy(req: NextRequest, host: string, hostname: string): Pr
   if (!allowed.includes(hostname)) return new NextResponse('Unknown host name. Set DEVCONTINUITY_PUBLIC_HOST.', { status: 403 });
   const token = apiToken();
   const albArn = process.env.DEVCONTINUITY_ALB_ARN?.trim();
-  const signedIn = albArn ? !!(await verifyAlbOidc(req.headers.get('x-amzn-oidc-data'), albArn)) : false;
+  const claims = albArn ? await verifyAlbOidc(req.headers.get('x-amzn-oidc-data'), albArn) : null;
+  const signedIn = !!claims;
   const localDev = !albArn && LOCAL_HOSTS.has(hostname);
+  // When app-level sign-in (OIDC or email magic links) is configured, localhost uses it too;
+  // only an unconfigured local install (docker compose) falls back to the break-glass cookie.
+  const appSignIn = !!(process.env.DEVCONTINUITY_OIDC_ISSUER?.trim() || process.env.DEVCONTINUITY_SMTP_HOST?.trim());
+  const localDevBreakglass = localDev && !appSignIn;
   const headers = new Headers(req.headers);
   headers.delete('x-dc-remote');
+  headers.delete('x-dc-alb-email');
+  headers.delete('x-dc-alb-name');
+  headers.delete('x-dc-pathname');
+  headers.set('x-dc-pathname', req.nextUrl.pathname + req.nextUrl.search);
+  if (claims) {
+    const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase().slice(0, 254) : '';
+    const name = typeof claims.name === 'string' ? claims.name.trim().slice(0, 120) : '';
+    if (email) {
+      headers.set('x-dc-alb-email', email);
+      if (name) headers.set('x-dc-alb-name', name);
+    }
+  }
+  const publicAuth = path === '/signin' || path.startsWith('/api/auth/');
   if (path.startsWith('/api/')) {
     const origin = req.headers.get('origin');
     if (origin) {
@@ -143,16 +169,27 @@ async function serverProxy(req: NextRequest, host: string, hostname: string): Pr
       }
       if (!ok) return NextResponse.json({ error: 'Cross-origin request rejected.' }, { status: 403 });
     }
+    if (publicAuth) return NextResponse.next({ request: { headers } });
     const auth = req.headers.get('authorization');
     const bearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
-    if (!signedIn && !same(bearer, token) && !(localDev && same(req.cookies.get(COOKIE)?.value, token))) return NextResponse.json({ error: 'Unauthorized. Sign in, or send the API token.' }, { status: 401 });
+    const sessionOk = sessionWellFormed(req.cookies.get(SESSION_COOKIE)?.value);
+    const bearerOk = bearerWellFormed(bearer);
+    const tokenCookieOk = localDevBreakglass && same(req.cookies.get(COOKIE)?.value, token);
+    if (!signedIn && !sessionOk && !bearerOk && !tokenCookieOk) return NextResponse.json({ error: 'Unauthorized. Sign in, or send an API token.' }, { status: 401 });
     return NextResponse.next({ request: { headers } });
   }
+  if (path === '/signin') return NextResponse.next({ request: { headers } });
   if (signedIn) return NextResponse.next({ request: { headers } });
-  if (!localDev) return new NextResponse('Sign-in required. Open DevContinuity through the company load balancer.', { status: 401 });
-  const res = NextResponse.next({ request: { headers } });
-  if (!same(req.cookies.get(COOKIE)?.value, token)) res.cookies.set(COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/', secure: false });
-  return res;
+  if (sessionWellFormed(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next({ request: { headers } });
+  if (localDevBreakglass) {
+    const res = NextResponse.next({ request: { headers } });
+    if (!same(req.cookies.get(COOKIE)?.value, token)) res.cookies.set(COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/', secure: false });
+    return res;
+  }
+  if (albArn) return new NextResponse('Sign-in required. Open DevContinuity through the company load balancer.', { status: 401 });
+  const url = new URL('/signin', req.nextUrl.origin);
+  url.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.redirect(url);
 }
 
 export async function proxy(req: NextRequest) {
@@ -170,6 +207,9 @@ export async function proxy(req: NextRequest) {
   const token = apiToken();
   const headers = new Headers(req.headers);
   headers.delete('x-dc-remote');
+  headers.delete('x-dc-alb-email');
+  headers.delete('x-dc-alb-name');
+  headers.delete('x-dc-pathname');
   if (!local) headers.set('x-dc-remote', '1');
   if (req.nextUrl.pathname.startsWith('/api/')) {
     const origin = req.headers.get('origin');
