@@ -156,7 +156,7 @@ interface ActivityData {
   killSwitch: boolean;
 }
 
-type Tab = 'floor' | 'org' | 'rules' | 'library' | 'team' | 'waiting';
+type Tab = 'floor' | 'rules' | 'library' | 'team';
 type RoleTab = 'profile' | 'files' | 'tasks' | 'chat';
 
 const WORK_KEY: Record<string, keyof Dict> = {
@@ -1255,44 +1255,6 @@ function useFloorSimulation(floor: Floor, roles: OfficeRole[], lite: boolean, re
 }
 
 // ---------------- other tabs ----------------
-function OrgTree({ roles, t, lang, onSelect }: { roles: OfficeRole[]; t: Dict; lang: 'en' | 'ar'; onSelect: (k: string) => void }) {
-  const children = useMemo(() => {
-    const m = new Map<string, OfficeRole[]>();
-    for (const r of roles) {
-      const p = r.reportsToKey && roles.some((x) => x.key === r.reportsToKey) ? r.reportsToKey : 'ceo';
-      m.set(p, [...(m.get(p) ?? []), r]);
-    }
-    return m;
-  }, [roles]);
-  const seen = new Set<string>();
-  const node = (r: OfficeRole, depth: number) => {
-    if (seen.has(r.key)) return null;
-    seen.add(r.key);
-    const kids = children.get(r.key) ?? [];
-    return (
-      <div key={r.key} className="relative" style={{ paddingInlineStart: depth ? 22 : 0 }}>
-        {depth > 0 && <span className="absolute start-2 top-4 h-px w-3 bg-border" aria-hidden="true" />}
-        <button type="button" onClick={() => onSelect(r.key)} className="mb-1 flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-start hover:border-primary/50">
-          <span className="size-2 rounded-full" style={{ background: STATUS_COLOR[r.status] }} />
-          <span className="text-sm font-medium text-foreground">{roleName(t, lang, r)}</span>
-          <span className="font-mono text-xs text-subtle">{r.key}</span>
-          <span className="rounded bg-secondary px-1.5 text-xs text-muted-foreground">{r.departmentName}</span>
-          <span className="ms-auto text-xs text-muted-foreground">{t[STATUS_KEY[r.status]]}{r.open ? ` · ${r.open} ${t.officeTasksTab.toLowerCase()}` : ''}</span>
-        </button>
-        {kids.length > 0 && <div className="border-s border-border ps-2">{kids.map((k) => node(k, depth + 1))}</div>}
-      </div>
-    );
-  };
-  const roots = children.get('ceo') ?? [];
-  return (
-    <div className="rounded-xl border border-border bg-background/40 p-4">
-      <div className="mb-3 inline-flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-sm text-amber-100"><Building2 className="size-4" /> {t.officeCeo}</div>
-      {roots.map((r) => node(r, 0))}
-      {roots.length === 0 && <p className="text-sm text-muted-foreground">{t.officeNoRoles}</p>}
-    </div>
-  );
-}
-
 function RulesTab({ roles, t, lang, onSaved }: { roles: OfficeRole[]; t: Dict; lang: 'en' | 'ar'; onSaved: () => Promise<void> | void }) {
   const [selected, setSelected] = useState(roles[0]?.key ?? '');
   const role = roles.find((r) => r.key === selected);
@@ -1447,17 +1409,6 @@ function TeamChatTab({ t }: { t: Dict }) {
   );
 }
 
-function WaitingTab({ decisions, t }: { decisions: Decision[]; t: Dict }) {
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t.officeWaitingHint}</p>
-      {decisions.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t.officeNoWaiting}</p>}
-      {decisions.map((d) => <DecisionCard key={d.id} d={d} />)}
-    </div>
-  );
-}
-
-// ---------------- root ----------------
 export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar'; initial: { seeded: boolean; roles: OfficeRole[]; departments: OfficeDepartment[]; formerRoles?: OfficeRole[]; pending: number; decisions: Decision[]; killSwitch?: boolean } }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('floor');
@@ -1683,11 +1634,9 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: 'floor', label: t.officeFloor },
-    { id: 'org', label: t.officeOrgChart },
     { id: 'rules', label: t.officeRules },
     { id: 'library', label: t.officeLibrary },
     { id: 'team', label: t.officeTeamChat },
-    { id: 'waiting', label: t.officeWaiting, badge: decisions.length },
   ];
 
   const scenes = useMemo(
@@ -1734,6 +1683,9 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
             {x.badge ? <span className="rounded bg-warning/20 px-1.5 text-xs font-semibold text-warning">{x.badge}</span> : null}
           </button>
         ))}
+        <span className="ms-auto" />
+        <Link href="/org" className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{t.officeOrgChart} <ArrowUpRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></Link>
+        <Link href="/owner/decisions" className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{t.officeWaiting}{decisions.length ? <span className="rounded bg-warning/20 px-1.5 text-xs font-semibold text-warning">{decisions.length}</span> : null} <ArrowUpRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></Link>
       </div>
       {err && <div className="mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-red-200">{err}</div>}
       {notice && (
@@ -1812,7 +1764,7 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
                     active={view === '3d'}
                     onSelectEmployee={openRole}
                     onMeeting={() => setMeetingOpen(true)}
-                    onWaiting={() => setTab('waiting')}
+                    onWaiting={() => router.push('/owner/decisions')}
                     onCoffee={() => setNotice(t.officeCoffeeDrink as string)}
                     onCameraMode={setCameraMode}
                     onPositions={setPositions}
@@ -1825,7 +1777,7 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
               ) : null}
               {view === '2d' || webgl === false ? (
                 <div className="absolute inset-0">
-                  <Floor2D floor={floor} roles={roles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => setTab('waiting')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
+                  <Floor2D floor={floor} roles={roles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => router.push('/owner/decisions')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
                 </div>
               ) : null}
               {view === '3d' && webgl !== false && <MiniMap floor={floor} roles={roles} positions={shownPositions} t={t} onFocus={focusAt} />}
@@ -1888,11 +1840,9 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
         </div>
       )}
 
-      {tab === 'org' && <OrgTree roles={roles} t={t} lang={lang} onSelect={(k) => openRole(k)} />}
       {tab === 'rules' && <RulesTab roles={roles} t={t} lang={lang} onSaved={refresh} />}
       {tab === 'library' && <LibraryTab roles={roles} t={t} lang={lang} />}
       {tab === 'team' && <TeamChatTab t={t} />}
-      {tab === 'waiting' && <WaitingTab decisions={decisions} t={t} />}
 
       {selected && <RolePanel key={`${selected}-${panelTab}`} roleKey={selected} initialTab={panelTab} t={t} lang={lang} roles={roles} departments={departments} onClose={() => setSelected(null)} onChanged={() => void refresh()} onRead={markRead} onDelegated={(key) => setDelegateSignal({ key, nonce: Date.now() })} />}
       {meetingOpen && <MeetingPanel t={t} lang={lang} roles={roles} departments={departments} onClose={() => setMeetingOpen(false)} onChanged={() => void refresh()} onMeetingActive={(key, active) => setMeeting(active ? { departmentKey: key } : null)} />}

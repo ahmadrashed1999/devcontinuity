@@ -16,13 +16,13 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
   await ensureDb();
   const { t } = await getT();
   const sp = await searchParams;
-  const tab = typeof sp.tab === 'string' ? sp.tab : 'ai';
+  const tab = typeof sp.tab === 'string' ? sp.tab : 'general';
   const aiOrg = await aiOrgEnabled();
   const projects = await prisma().project.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } });
   return (
     <div className="space-y-6">
       <PageHeader title={t.settings} />
-      <Tabs base="/settings" active={tab} tabs={[{ id: 'ai', label: t.stAi }, { id: 'general', label: t.stGeneral }, { id: 'agents', label: t.stAgents }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : []), { id: 'remote', label: t.stRemote }, { id: 'security', label: t.stSecurity }]} />
+      <Tabs base="/settings" active={tab} tabs={[{ id: 'general', label: t.stGeneral, group: t.stPersonal }, { id: 'agents', label: t.stAgents }, { id: 'remote', label: t.stRemote }, { id: 'ai', label: t.stAi, group: t.stWorkspace }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : []), { id: 'security', label: t.stSecurity }]} />
       {tab === 'ai' && <ProvidersSettings projects={projects} />}
       {tab === 'general' && <SettingsForm />}
       {tab === 'agents' && (

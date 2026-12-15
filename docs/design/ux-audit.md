@@ -233,3 +233,12 @@ Done in code, on every page through the shared shell, tokens and a class sweep:
 Measured on the demo workspace (23 pages × EN dark, EN light, AR phone dark, EN phone light): text below AA contrast went from 9.9 % to 2 elements of ~18,000; no page scrolls sideways; typecheck and the 111 unit tests pass.
 
 Not done yet (needs page-level work, next pass): merging page contents (one Inbox list, Settings split, Office tabs reduced), small inline links on phones (“View all”, project names), remaining unlabeled selects inside dialogs, a user menu for language/theme/sign out, and a screen-reader pass.
+
+### Second pass: merged pages
+
+- **Inbox** (`/owner/decisions`) is one list of everything waiting for the owner, with filter chips *Waiting for you · Finished work to review · History*; review items show their work. `/owner/reviews` redirects to the review filter. Translated (EN/AR).
+- **Settings** tabs are grouped: *You* (General, Agents, Phone access) and *Workspace* (AI providers, Features, Organization, Security); the page opens on General. Backups stays a section tab of Settings.
+- **Office** tabs reduced to Office · Rules · Library · Team chat. Org chart and "Waiting for you" are now links to People & roles and the Inbox instead of copies.
+- Already merged through section tabs in the first pass: Home (Overview + Owner console), Sessions (+ Timeline, Projects), Search (+ Ask), Changes (+ Worktrees, Verify), Agents (+ Import), Library (Prompts + Knowledge), Orders (+ Schedules).
+
+Still separate pages behind those tabs (merging their contents into one view each is optional and was not done): Timeline vs Sessions, Prompts vs Knowledge, Changes vs Worktrees.

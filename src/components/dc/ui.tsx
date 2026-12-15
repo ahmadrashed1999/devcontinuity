@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { AGENT_COLORS, END_STATE_STYLE, STATUS_STYLE, VERIFY_STYLE, agentName } from '@/lib/format';
 import { endStateLabel, taskStatusLabel } from '@/lib/i18n';
@@ -129,14 +129,18 @@ export function Snippet({ text }: { text: string }) {
   );
 }
 
-export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number }[]; active: string; base: string }) {
+/** Tabs as links (?tab=id). A tab with a group label starts a new labelled group. */
+export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number; group?: string }[]; active: string; base: string }) {
   return (
-    <div className="dc-scroll mb-4 flex gap-1 border-b border-border">
-      {tabs.map((t) => (
-        <Link key={t.id} href={`${base}${base.includes('?') ? '&' : '?'}tab=${t.id}`} className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors', active === t.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+    <div className="dc-scroll mb-4 flex items-end gap-1 border-b border-border">
+      {tabs.map((t, i) => (
+        <Fragment key={t.id}>
+        {t.group && <span className={cn('shrink-0 self-center whitespace-nowrap px-1 text-xs font-semibold text-subtle', i > 0 && 'ms-3 border-s border-border ps-4')}>{t.group}</span>}
+        <Link aria-current={active === t.id ? 'page' : undefined} href={`${base}${base.includes('?') ? '&' : '?'}tab=${t.id}`} className={cn('-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm transition-colors lg:min-h-9', active === t.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
           {t.label}
           {t.count !== undefined && <span className="ms-1.5 rounded bg-secondary px-1.5 py-0.5 text-xs tabular-nums">{t.count}</span>}
         </Link>
+        </Fragment>
       ))}
     </div>
   );

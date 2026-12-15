@@ -42,7 +42,7 @@ export default async function OwnerToday() {
       {!online && <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-amber-100">The background service is offline, so auto-sync, schedules and AI work are paused. Start DevContinuity from the tray icon (or run <code>npm run orchestrator</code>).</div>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label={t.decisions} value={fmtNum(pendingCount)} tone={pendingCount ? 'warning' : 'default'} href="/owner/decisions" />
-        <Stat label={t.reviews} value={fmtNum(reviews)} tone={reviews ? 'cyan' : 'default'} href="/owner/reviews" />
+        <Stat label={t.reviews} value={fmtNum(reviews)} tone={reviews ? 'cyan' : 'default'} href="/owner/decisions?view=review" />
         <Stat label="Working now" value={fmtNum(running)} hint={`${queued} queued`} href="/activity" />
         <Stat label="AI spend this month" value={`$${spent.toFixed(2)}`} hint={`cap $${budget.monthlyCapUsd} · warn $${budget.warnAtUsd}`} tone={spent >= budget.warnAtUsd ? 'warning' : 'success'} href="/costs" />
         <Stat label="Unverified agent claims" value={fmtNum(unverified)} tone="primary" href="/verify" />

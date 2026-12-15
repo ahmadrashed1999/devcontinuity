@@ -22,7 +22,7 @@ function buildNav(aiOrg: boolean): Group[] {
   const g: Group[] = [
     { key: 'navHome', items: [
       { key: 'navHome', icon: Home, pages: aiOrg ? [{ href: '/', key: 'dashboard', exact: true }, { href: '/owner', key: 'owner', exact: true }] : one('/', 'dashboard', true) },
-      ...(aiOrg ? [{ key: 'navInbox' as Key, icon: Inbox, pages: [{ href: '/owner/decisions', key: 'decisions' as Key }, { href: '/owner/reviews', key: 'reviews' as Key }] }] : []),
+      ...(aiOrg ? [{ key: 'navInbox' as Key, icon: Inbox, pages: one('/owner/decisions', 'navInbox') }] : []),
     ] },
     { key: 'navWork', items: [
       { key: 'sessions', icon: MessagesSquare, pages: [{ href: '/sessions', key: 'sessions' }, { href: '/timeline', key: 'timeline' }, { href: '/projects', key: 'projects' }] },
