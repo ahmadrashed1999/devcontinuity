@@ -3,10 +3,12 @@ import { AdvancedSettings, AgentPathsSettings, ProvidersSettings, RemoteSettings
 import { KV, PageHeader, Panel, Tabs } from '@/components/dc/ui';
 import { APP_VERSION, dataDir } from '@/server/config';
 import { ensureDb, prisma } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { FeaturesSettings } from '@/components/dc/live-ui';
 import { FallbackAgentSetting } from '@/components/dc/limit-handoff';
 import { aiOrgEnabled } from '@/server/features';
+
+export const generateMetadata = pageTitle('settings');
 
 export const dynamic = 'force-dynamic';
 

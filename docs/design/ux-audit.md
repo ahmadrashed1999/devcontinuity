@@ -220,3 +220,16 @@ grep -rEo '\[[0-9.]+(px|rem)\]' src --include=*.tsx | cut -d: -f1 | sort | uniq 
 ## 9. Screens designed in 2c
 
 Sign-in + setup wizard · Home (individual, manager) · Inbox · Virtual Office (2D, 3D, employee panel, chat, meeting room) · Org chart · Role editor + catalog · Agents admin · Sessions list + detail · Admin (people, departments & budgets, providers, audit log, privacy). Each has desktop and phone versions, with English plus Arabic variants (Home desktop and phone, Inbox phone) and dark plus light versions spread across the screens. Every artboard has a dark/light switch under Tweaks. Canvas: <https://claude.ai/artifact/8GRr6pNVHj22ZWy4WTc5e9>
+
+## 10. Phase 2d status (first pass, all screens)
+
+Done in code, on every page through the shared shell, tokens and a class sweep:
+- Design-system tokens in `src/app/globals.css` with a **light theme** (sun/moon button in the header, `dc_theme` cookie). Pastel 100–300 text shades switch to their readable 700–800 step in light.
+- Sidebar rebuilt to the new IA (6 groups, 17 destinations with the organization on, 12 without). Pages that merge into one destination show **section tabs** (Sessions · Timeline · Projects, Search · Ask, Changes · Worktrees · Verify, …). Old URLs are unchanged, so no redirects were needed yet.
+- Phone: bottom tab bar (Home, Sessions, Search, Office or Agents, Menu), 44 px header controls, 44 px minimum for buttons, selects and inputs on touch screens.
+- 678 hard-coded classes swapped for tokens (`text-white`/`text-slate-*` → `text-foreground`/`text-fg-secondary`/`text-muted-foreground`/`text-subtle`, primary-as-text → `text-primary-text`, 10–11 px text → 12 px, dark fills → `bg-sunken`); primary-to-cyan gradients → solid primary.
+- `loading.tsx`, `error.tsx`, `not-found.tsx`; a skip link; a localized browser title on every page; kill switch and notifications translated (and `99+` kept left-to-right); 34 placeholder-only inputs and the task status selects got accessible names; 8 fixed department colours, no red.
+
+Measured on the demo workspace (23 pages × EN dark, EN light, AR phone dark, EN phone light): text below AA contrast went from 9.9 % to 2 elements of ~18,000; no page scrolls sideways; typecheck and the 111 unit tests pass.
+
+Not done yet (needs page-level work, next pass): merging page contents (one Inbox list, Settings split, Office tabs reduced), small inline links on phones (“View all”, project names), remaining unlabeled selects inside dialogs, a user menu for language/theme/sign out, and a screen-reader pass.

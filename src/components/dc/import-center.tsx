@@ -32,16 +32,16 @@ export function JobProgress({ job }: { job: JobState }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center gap-2 text-sm">
-        {job.status === 'running' ? <Loader2 className="size-4 animate-spin text-primary" /> : job.status === 'completed' ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-danger" />}
-        <span className="font-medium capitalize text-slate-200">{job.type} {job.status}</span>
+        {job.status === 'running' ? <Loader2 className="size-4 animate-spin text-primary-text" /> : job.status === 'completed' ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-danger" />}
+        <span className="font-medium capitalize text-foreground">{job.type} {job.status}</span>
         <span className="ms-auto tabular-nums text-muted-foreground">{job.total ? `${job.progress}/${job.total}` : ''}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
-        <div className={cn('h-full transition-all', job.status === 'failed' ? 'bg-danger' : 'bg-gradient-to-r from-primary to-cyan')} style={{ width: `${pct}%` }} />
+        <div className={cn('h-full transition-all', job.status === 'failed' ? 'bg-danger' : 'bg-primary')} style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-2 truncate text-xs text-muted-foreground">{job.message}</div>
       {job.error && <div className="mt-2 text-sm text-danger">{job.error}</div>}
-      {job.log.length > 0 && <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-black/40 p-2 font-mono text-[11px] text-slate-400">{job.log.slice(-40).join('\n')}</pre>}
+      {job.log.length > 0 && <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-sunken p-2 font-mono text-xs text-muted-foreground">{job.log.slice(-40).join('\n')}</pre>}
     </div>
   );
 }
@@ -132,10 +132,10 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
         <button onClick={scan} disabled={scanning} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-secondary disabled:opacity-50">
           {scanning ? <Loader2 className="size-4 animate-spin" /> : <FolderSearch className="size-4" />} {t.icRescan}
         </button>
-        <button onClick={() => start()} disabled={running || !inv} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/85 disabled:opacity-50">
+        <button onClick={() => start()} disabled={running || !inv} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
           {running ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} {t.icImportSelected}
         </button>
-        <label className="flex items-center gap-1.5 text-sm text-slate-300">
+        <label className="flex items-center gap-1.5 text-sm text-fg-secondary">
           <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Re-import unchanged sessions
         </label>
         {running && job && <button onClick={() => api(`jobs/${job.id}/cancel`, { method: 'POST' })} className="h-9 rounded-lg border border-danger/40 px-3 text-sm text-danger">Cancel</button>}
@@ -150,7 +150,7 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
               <input type="checkbox" className="mt-1" disabled={!i.exists} checked={selected.includes(i.agent)} onChange={(e) => setSelected((s) => (e.target.checked ? [...new Set([...s, i.agent])] : s.filter((x) => x !== i.agent)))} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-white">{i.label}</span>
+                  <span className="font-semibold text-foreground">{i.label}</span>
                   {!i.exists && <span className="text-xs text-muted-foreground">not found on this machine</span>}
                 </div>
                 <div className="truncate font-mono text-xs text-muted-foreground">{i.root}</div>
@@ -166,8 +166,8 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
                     ['New / changed', `${i.newSessions} / ${i.changedSinceImport}`],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-lg bg-background/60 p-2">
-                      <div className="text-[10px] uppercase text-muted-foreground">{k}</div>
-                      <div className="text-sm font-semibold tabular-nums text-slate-200">{v}</div>
+                      <div className="text-xs uppercase text-muted-foreground">{k}</div>
+                      <div className="text-sm font-semibold tabular-nums text-foreground">{v}</div>
                     </div>
                   ))}
                 </div>
@@ -176,10 +176,10 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
                   <tbody>
                     {i.assets.map((a) => (
                       <tr key={a.kind} className="border-t border-border/60">
-                        <td className="py-1 pe-2">{a.archived ? <span className="text-success">copy</span> : <span className="text-slate-500">skip</span>}</td>
-                        <td className="py-1 text-slate-300">
+                        <td className="py-1 pe-2">{a.archived ? <span className="text-success">copy</span> : <span className="text-subtle">skip</span>}</td>
+                        <td className="py-1 text-fg-secondary">
                           {a.label}
-                          {a.note && <div className="text-[11px] text-muted-foreground">{a.note}</div>}
+                          {a.note && <div className="text-xs text-muted-foreground">{a.note}</div>}
                         </td>
                         <td className="py-1 text-end tabular-nums text-muted-foreground">{a.count} · {fmtBytes(a.bytes)}</td>
                       </tr>
@@ -197,13 +197,13 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
                 {i.errors.length > 0 && <div className="mt-2 text-xs text-danger">{i.errors.slice(0, 5).join(' · ')}</div>}
                 {i.projectDirs.length > 0 && (
                   <details className="mt-3">
-                    <summary className="cursor-pointer text-xs text-slate-400">{t.icDiscovered.replace('{n}', String(i.projectDirs.length))}</summary>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">{t.icDiscovered.replace('{n}', String(i.projectDirs.length))}</summary>
                     <div className="mt-2 max-h-64 overflow-auto">
-                      <table className="w-full text-[11px]">
+                      <table className="w-full text-xs">
                         <tbody>
                           {i.projectDirs.map((d) => (
                             <tr key={d.name} className="border-t border-border/50">
-                              <td className="py-0.5 pe-2 font-mono text-slate-400">{d.name}</td>
+                              <td className="py-0.5 pe-2 font-mono text-muted-foreground">{d.name}</td>
                               <td className="whitespace-nowrap py-0.5 text-end tabular-nums text-muted-foreground">{d.sessions}{d.subagents ? ` + ${d.subagents}` : ''} · {fmtBytes(d.bytes)} · {fmtDate(d.lastWrite, false)}</td>
                             </tr>
                           ))}
@@ -221,18 +221,18 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-1 font-semibold text-white">{t.icFolderTitle}</div>
+          <div className="mb-1 font-semibold text-foreground">{t.icFolderTitle}</div>
           <p className="mb-3 text-xs text-muted-foreground">{t.icFolderHelp}</p>
           <div className="flex flex-wrap gap-2">
             <select value={rootAgent} onChange={(e) => setRootAgent(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-sm">
               {['claude-code', 'codex', 'opencode', 'antigravity', 'cline', 'copilot', 'continue', 'cursor', 'aider', 'zed', 'generic'].map((a) => <option key={a}>{a}</option>)}
             </select>
-            <input value={root} onChange={(e) => setRoot(e.target.value)} placeholder="D:\\old-laptop\\.claude" className="h-8 min-w-64 flex-1 rounded-md border border-border bg-background px-2 font-mono text-sm" />
+            <input value={root} onChange={(e) => setRoot(e.target.value)} placeholder="D:\\old-laptop\\.claude" aria-label="D:\\old-laptop\\.claude" className="h-8 min-w-64 flex-1 rounded-md border border-border bg-background px-2 font-mono text-sm" />
             <button disabled={!root.trim() || running} onClick={() => start({ root, rootAgent, onlyRoot: true, agents: [rootAgent] })} className="h-8 rounded-lg bg-secondary px-3 text-sm disabled:opacity-50">{t.icImportFolder}</button>
           </div>
         </div>
         <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-1 font-semibold text-white">{t.icUploadTitle}</div>
+          <div className="mb-1 font-semibold text-foreground">{t.icUploadTitle}</div>
           <p className="mb-3 text-xs text-muted-foreground">{t.icUploadHelp}</p>
           <div className="flex flex-wrap gap-2">
             <select value={upAgent} onChange={(e) => setUpAgent(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-sm">
@@ -245,7 +245,7 @@ export function ImportCenter({ projects }: { projects: { id: string; name: strin
               <option value="">{t.icDetectProject}</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <input ref={fileRef} type="file" accept=".json,.jsonl,.ndjson,.zip" className="text-sm file:me-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-slate-200" />
+            <input ref={fileRef} type="file" accept=".json,.jsonl,.ndjson,.zip" className="text-sm file:me-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-foreground" />
             <button disabled={running} onClick={upload} className="h-8 rounded-lg bg-secondary px-3 text-sm disabled:opacity-50">{t.icUpload}</button>
           </div>
         </div>

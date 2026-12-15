@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { AgentBadge, Empty, PageHeader, Panel } from '@/components/dc/ui';
 import { WrappedShare } from '@/components/dc/wrapped-share';
 import { cn } from '@/lib/utils';
-import { AGENT_HEX, fmtNum } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { AGENT_COLORS, fmtNum } from '@/lib/format';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { ensureDb } from '@/server/db';
 import { parsePeriod, wrappedPeriods, wrappedStats } from '@/server/wrapped';
+
+export const generateMetadata = pageTitle('wrapped');
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +24,7 @@ function Bars({ values, labels, color = 'bg-primary' }: { values: number[]; labe
       {values.map((v, i) => (
         <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${labels[i]}: ${v}`}>
           <div className={cn('w-full rounded-t', color)} style={{ height: `${Math.max(v ? 4 : 1, (v / max) * 88)}px`, opacity: v ? 1 : 0.2 }} />
-          <span className="truncate text-[10px] text-slate-500">{labels[i]}</span>
+          <span className="truncate text-xs text-subtle">{labels[i]}</span>
         </div>
       ))}
     </div>
@@ -41,7 +43,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { weekday: 'short' }).format(new Date(2024, 0, 7 + i)));
   const chip = (key: string, text: string) => (
-    <Link key={key} href={`/wrapped?period=${key}`} className={cn('rounded-lg border px-2.5 py-1 text-xs', key === period.key ? 'border-primary bg-primary/20 text-white' : 'border-border text-slate-400 hover:bg-secondary')}>
+    <Link key={key} href={`/wrapped?period=${key}`} className={cn('rounded-lg border px-2.5 py-1 text-xs', key === period.key ? 'border-primary bg-primary/20 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary')}>
       {text}
     </Link>
   );
@@ -68,8 +70,8 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
           <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-card to-cyan/10 p-6">
             <div className="text-sm font-semibold text-indigo-300">{t.wrappedShareTitle} · {label}</div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
-              <span className="text-5xl font-extrabold tabular-nums text-white sm:text-6xl">{fmtNum(s.totals.sessions)}</span>
-              <span className="text-lg text-slate-300">{t.wrappedSessions} {t.wrappedAcross.replace('{n}', String(s.totals.agents))}</span>
+              <span className="text-5xl font-extrabold tabular-nums text-foreground sm:text-6xl">{fmtNum(s.totals.sessions)}</span>
+              <span className="text-lg text-fg-secondary">{t.wrappedSessions} {t.wrappedAcross.replace('{n}', String(s.totals.agents))}</span>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {([
@@ -80,9 +82,9 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
                 [s.totals.tokens != null ? fmtNum(s.totals.tokens) : t.wrappedNotRecorded, t.wrappedTokens],
                 [s.totals.costUsd != null ? `$${s.totals.costUsd.toFixed(2)}` : t.wrappedNotRecorded, t.wrappedCost],
               ] as [string, string][]).map(([v, l]) => (
-                <div key={l} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                  <div className="text-xl font-bold tabular-nums text-white">{v}</div>
-                  <div className="text-xs text-slate-400">{l}</div>
+                <div key={l} className="rounded-xl border border-border bg-surface-hover p-3">
+                  <div className="text-xl font-bold tabular-nums text-foreground">{v}</div>
+                  <div className="text-xs text-muted-foreground">{l}</div>
                 </div>
               ))}
             </div>
@@ -106,7 +108,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
                   {s.agents.map((a) => (
                     <tr key={a.agent} className="border-b border-border/50">
                       <td className="px-4 py-2"><AgentBadge agent={a.agent} /></td>
-                      <td className="px-3 py-2 text-end tabular-nums text-white">{fmtNum(a.sessions)}</td>
+                      <td className="px-3 py-2 text-end tabular-nums text-foreground">{fmtNum(a.sessions)}</td>
                       <td className="px-3 py-2 text-end tabular-nums">{fmtNum(a.prompts)}</td>
                       <td className="px-3 py-2 text-end tabular-nums">{fmtNum(a.toolCalls)}</td>
                       <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">{a.tokens != null ? fmtNum(a.tokens) : '–'}</td>
@@ -116,7 +118,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
                           <div className="bg-warning" style={{ width: pct(a.interruptRate) }} />
                           <div className="bg-danger" style={{ width: pct(a.errorRate) }} />
                         </div>
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">{pct(a.finishRate)} · {pct(a.interruptRate)} · {pct(a.errorRate)}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">{pct(a.finishRate)} · {pct(a.interruptRate)} · {pct(a.errorRate)}</div>
                       </td>
                     </tr>
                   ))}
@@ -133,7 +135,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
                 {s.topProjects.map((p, i) => (
                   <li key={p.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                     <span className="w-5 text-muted-foreground">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate text-slate-100">{p.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-foreground">{p.name}</span>
                     <span className="text-xs text-muted-foreground">{fmtNum(p.sessions)} {t.wrappedSessions} · {p.agents} {t.wrappedAgents}</span>
                   </li>
                 ))}
@@ -143,7 +145,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
               <ul className="divide-y divide-border/60">
                 {s.busiestDays.map((d) => (
                   <li key={d.day} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                    <span className="text-slate-100">{new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${d.day}T12:00:00`))}</span>
+                    <span className="text-foreground">{new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${d.day}T12:00:00`))}</span>
                     <span className="text-xs text-muted-foreground">{d.sessions} {t.wrappedSessions}</span>
                   </li>
                 ))}
@@ -153,7 +155,7 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
               <ul className="divide-y divide-border/60">
                 {s.topTools.map((x) => (
                   <li key={x.name} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                    <span className="font-mono text-xs text-slate-100" dir="ltr">{x.name}</span>
+                    <span className="font-mono text-xs text-foreground" dir="ltr">{x.name}</span>
                     <span className="text-xs text-muted-foreground">{fmtNum(x.calls)}</span>
                   </li>
                 ))}
@@ -161,11 +163,11 @@ export default async function WrappedPage({ searchParams }: PageProps<'/wrapped'
             </Panel>
             {s.longest && (
               <Panel title={t.wrappedLongest}>
-                <Link href={`/sessions/${s.longest.id}`} className="block text-sm font-medium text-slate-100 hover:text-primary">{s.longest.title ?? '—'}</Link>
+                <Link href={`/sessions/${s.longest.id}`} className="block text-sm font-medium text-foreground hover:text-primary-text">{s.longest.title ?? '—'}</Link>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-                  <span style={{ color: AGENT_HEX[s.longest.agent] }}>{s.longest.label}</span>
+                  <span className={AGENT_COLORS[s.longest.agent] ?? 'text-foreground'}>{s.longest.label}</span>
                   {s.longest.project && <span>{s.longest.project}</span>}
-                  <span className="text-white">{s.longest.minutes} {t.wrappedMinutes}</span>
+                  <span className="text-foreground">{s.longest.minutes} {t.wrappedMinutes}</span>
                 </div>
               </Panel>
             )}

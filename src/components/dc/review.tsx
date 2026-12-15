@@ -75,7 +75,7 @@ export function ReviewDialog({ title, files, onClose, actions }: { title?: strin
         <div className="flex items-start gap-3 border-b border-border px-4 py-3">
           <ShieldCheck className="mt-0.5 size-5 shrink-0 text-cyan" />
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold text-white">{title ?? t.reviewTitle}</h2>
+            <h2 className="font-semibold text-foreground">{title ?? t.reviewTitle}</h2>
             <p className="text-xs text-muted-foreground">{t.reviewIntro}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {badge('redacted', t.reviewRedacted)}
@@ -83,10 +83,10 @@ export function ReviewDialog({ title, files, onClose, actions }: { title?: strin
               {badge('email', t.reviewEmail)}
               {badge('path', t.reviewPath)}
               {totals.redacted + totals.secret + totals.email + totals.path === 0 && <span className="text-xs text-success">{t.reviewNothing}</span>}
-              {removedCount > 0 && <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-slate-300">{t.reviewRemoved.replace('{n}', String(removedCount))}</span>}
+              {removedCount > 0 && <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-fg-secondary">{t.reviewRemoved.replace('{n}', String(removedCount))}</span>}
             </div>
           </div>
-          <button onClick={onClose} className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-secondary" aria-label={t.close}>
+          <button onClick={onClose} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary" aria-label={t.close}>
             <X className="size-4" />
           </button>
         </div>
@@ -94,11 +94,11 @@ export function ReviewDialog({ title, files, onClose, actions }: { title?: strin
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {parsed.length > 1 && (
             <div className="max-h-40 shrink-0 overflow-y-auto border-b border-border p-2 md:max-h-none md:w-60 md:border-e md:border-b-0">
-              <div className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t.reviewFiles}</div>
+              <div className="px-1 pb-1 text-xs font-semibold uppercase tracking-wider text-subtle">{t.reviewFiles}</div>
               {parsed.map((f) => {
                 const n = findSensitive(f.text).filter((x) => x.kind !== 'redacted').length;
                 return (
-                  <div key={f.name} className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs', active === f.name ? 'bg-primary/15 text-white' : 'text-slate-300 hover:bg-secondary/60')}>
+                  <div key={f.name} className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs', active === f.name ? 'bg-primary/15 text-foreground' : 'text-fg-secondary hover:bg-secondary/60')}>
                     <input
                       type="checkbox"
                       checked={!omitted.has(f.name)}
@@ -125,13 +125,13 @@ export function ReviewDialog({ title, files, onClose, actions }: { title?: strin
               const off = (removed[current.name] ?? new Set()).has(s.id) || omitted.has(current.name);
               return (
                 <div key={s.id} className={cn('rounded-lg border', off ? 'border-border/50 opacity-45' : 'border-border')}>
-                  <label className="flex cursor-pointer items-center gap-2 border-b border-border/60 px-3 py-1.5 text-xs text-slate-300">
+                  <label className="flex cursor-pointer items-center gap-2 border-b border-border/60 px-3 py-1.5 text-xs text-fg-secondary">
                     <input type="checkbox" checked={!off} disabled={omitted.has(current.name)} onChange={() => toggle(current.name, s.id)} />
                     <span className="truncate font-medium">{s.title || t.reviewIntroSection}</span>
                     {!off && findSensitive(s.text).some((f) => f.kind !== 'redacted') && <AlertTriangle className="ms-auto size-3.5 shrink-0 text-warning" />}
                   </label>
                   {!off && (
-                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-slate-300" dir="ltr">
+                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-relaxed text-fg-secondary" dir="ltr">
                       <Highlighted text={s.text} />
                     </pre>
                   )}
@@ -142,7 +142,7 @@ export function ReviewDialog({ title, files, onClose, actions }: { title?: strin
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
-          <button onClick={onClose} className="h-9 rounded-lg border border-border px-3 text-sm text-slate-300 hover:bg-secondary">{t.reviewCancel}</button>
+          <button onClick={onClose} className="h-9 rounded-lg border border-border px-3 text-sm text-fg-secondary hover:bg-secondary">{t.reviewCancel}</button>
           {actions(result, removedCount)}
         </div>
       </div>
@@ -166,7 +166,7 @@ export function CopyReviewed({ text, label, onDone }: { text: string | null; lab
           onDone?.();
         }, 900);
       }}
-      className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/85 disabled:opacity-50"
+      className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
     >
       <Check className={cn('size-4', !done && 'hidden')} />
       {done ? t.reviewCopied : label ?? t.reviewCopy}

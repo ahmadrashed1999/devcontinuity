@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Geist_Mono, Inter, Tajawal } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { LangProvider } from '@/components/dc/lang';
-import { Shell } from '@/components/dc/shell';
+import { Shell, type Theme } from '@/components/dc/shell';
 import { dict, type Lang } from '@/lib/i18n';
 import { ensureDb } from '@/server/db';
 import { isDemo } from '@/server/demo';
@@ -19,17 +19,19 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
-  const lang: Lang = (await cookies()).get('dc_lang')?.value === 'ar' ? 'ar' : 'en';
+  const jar = await cookies();
+  const lang: Lang = jar.get('dc_lang')?.value === 'ar' ? 'ar' : 'en';
+  const theme: Theme = jar.get('dc_theme')?.value === 'light' ? 'light' : 'dark';
   // The menu must render even when the database is not set up yet.
   const aiOrg = await ensureDb()
     .then(() => aiOrgEnabled())
     .catch(() => false);
   return (
-    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`dark ${inter.variable} ${tajawal.variable} ${mono.variable} h-full`}>
+    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`${theme} ${inter.variable} ${tajawal.variable} ${mono.variable} h-full`}>
       {/* browser extensions (Grammarly) add attributes to body before hydration */}
       <body className="min-h-full" suppressHydrationWarning>
         <LangProvider lang={lang}>
-          <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()}>
+          <Shell t={dict(lang)} lang={lang} theme={theme} aiOrg={aiOrg} demo={isDemo()}>
             {children}
           </Shell>
         </LangProvider>

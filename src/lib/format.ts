@@ -44,18 +44,18 @@ export function fmtNum(n: number | null | undefined): string {
 export const STATUS_STYLE: Record<string, string> = {
   completed: 'bg-success/15 text-success border-success/30',
   in_progress: 'bg-cyan/15 text-cyan border-cyan/30',
-  pending: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+  pending: 'bg-slate-500/15 text-fg-secondary border-slate-500/30',
   blocked: 'bg-warning/15 text-warning border-warning/30',
   failed: 'bg-danger/15 text-danger border-danger/30',
   requires_verification: 'bg-primary/15 text-indigo-300 border-primary/30',
-  cancelled: 'bg-slate-700/30 text-slate-400 border-slate-600/40',
+  cancelled: 'bg-surface-hover text-muted-foreground border-border',
 };
 
 export const VERIFY_STYLE: Record<string, string> = {
   verified: 'text-success',
   evidence_found: 'text-cyan',
   ai_reported: 'text-indigo-300',
-  unverified: 'text-slate-400',
+  unverified: 'text-muted-foreground',
   failed: 'text-danger',
 };
 
@@ -65,8 +65,8 @@ export const END_STATE_STYLE: Record<string, string> = {
   interrupted_response: 'bg-warning/15 text-warning border-warning/30',
   awaiting_assistant: 'bg-cyan/15 text-cyan border-cyan/30',
   api_error: 'bg-danger/15 text-danger border-danger/30',
-  empty: 'bg-slate-700/30 text-slate-400 border-slate-600/40',
-  unknown: 'bg-slate-700/30 text-slate-400 border-slate-600/40',
+  empty: 'bg-surface-hover text-muted-foreground border-border',
+  unknown: 'bg-surface-hover text-muted-foreground border-border',
 };
 
 export const label = (s: string | null | undefined) => (s ?? '').replace(/_/g, ' ');
@@ -84,7 +84,7 @@ export const AGENT_COLORS: Record<string, string> = {
   copilot: 'text-lime-300',
   continue: 'text-teal-300',
   windsurf: 'text-amber-200',
-  generic: 'text-slate-300',
+  generic: 'text-fg-secondary',
 };
 
 /** The same agent colors as hex values, for canvas drawings (share images). */

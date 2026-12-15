@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { DecisionCard, type Decision } from '@/modules/org/ui';
 import { Empty, PageHeader } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('decisions');
 
 export const dynamic = 'force-dynamic';
 

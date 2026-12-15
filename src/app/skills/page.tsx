@@ -1,6 +1,8 @@
 import { PageHeader } from '@/components/dc/ui';
 import { SkillsShop } from '@/components/dc/skills-shop';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('skillsShop');
 
 export const dynamic = 'force-dynamic';
 

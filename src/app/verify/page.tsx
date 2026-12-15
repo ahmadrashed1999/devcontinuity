@@ -2,7 +2,9 @@ import { FilterBar, Select } from '@/components/dc/actions';
 import { TriagePanel, VerifyPanel } from '@/components/dc/tools-ui';
 import { PageHeader, Panel } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('verify');
 
 export const dynamic = 'force-dynamic';
 

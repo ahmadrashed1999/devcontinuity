@@ -2,7 +2,9 @@ import { PromptLibrary } from '@/components/dc/tools-ui';
 import { PageHeader } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { seedDefaults } from '@/server/defaults';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('prompts');
 
 export const dynamic = 'force-dynamic';
 

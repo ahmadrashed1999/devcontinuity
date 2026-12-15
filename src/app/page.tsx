@@ -3,9 +3,11 @@ import { ArrowRightLeft, ChevronRight, Plug, Upload } from 'lucide-react';
 import { AgentBadge, EndStatePill, Empty, LinkButton, PageHeader, Panel, Sparkline, Stat } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { AGENT_COLORS, ago, fmtNum } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { LimitHandoffs } from '@/components/dc/limit-handoff';
 import { pendingLimitHandoffs } from '@/server/handoff/limit';
+
+export const generateMetadata = pageTitle('dashboard');
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +79,7 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
     <div className="space-y-6">
       <PageHeader
         title={t.dashboard}
-        subtitle={<>{t.overviewSubtitle}{syncAt && <span className="text-slate-500"> · {t.lastImport} {ago(syncAt, lang)}</span>}</>}
+        subtitle={<>{t.overviewSubtitle}{syncAt && <span className="text-subtle"> · {t.lastImport} {ago(syncAt, lang)}</span>}</>}
         actions={<><LinkButton href="/agents"><Plug className="size-4" /> {t.connectMore}</LinkButton><LinkButton href="/handoff" variant="primary" className="xl:hidden"><ArrowRightLeft className="size-4" /> {t.continueCta}</LinkButton></>}
       />
 
@@ -92,20 +94,20 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
 
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-200">{t.activeAgents}</h2>
-          <Link href="/agents" className="text-xs text-primary hover:underline">{t.viewAll}</Link>
+          <h2 className="text-sm font-semibold text-foreground">{t.activeAgents}</h2>
+          <Link href="/agents" className="text-xs text-primary-text hover:underline">{t.viewAll}</Link>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {agents.map((a) => (
             <Link key={a.agent} href={`/sessions?agent=${encodeURIComponent(a.agent)}`} className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
               <div className="flex items-center gap-2">
                 <AgentBadge agent={a.agent} className="text-sm" />
-                {isLive(a.last) && <span className="live-pulse rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success">● {t.liveNow}</span>}
-                <ChevronRight className="ms-auto size-4 text-slate-600 transition-colors group-hover:text-primary rtl:rotate-180" />
+                {isLive(a.last) && <span className="live-pulse rounded-full bg-success/15 px-1.5 py-0.5 text-xs font-medium text-success">● {t.liveNow}</span>}
+                <ChevronRight className="ms-auto size-4 text-subtle transition-colors group-hover:text-primary-text rtl:rotate-180" />
               </div>
-              <div className={`mt-3 ${AGENT_COLORS[a.agent] ?? 'text-slate-400'}`}><Sparkline values={a.days} /></div>
+              <div className={`mt-3 ${AGENT_COLORS[a.agent] ?? 'text-muted-foreground'}`}><Sparkline values={a.days} /></div>
               <div className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <span><span className="text-base font-semibold tabular-nums text-white">{fmtNum(a.days.reduce((x, y) => x + y, 0))}</span> / {t.days14} · {fmtNum(a.total)} {t.sessionsWord}</span>
+                <span><span className="text-base font-semibold tabular-nums text-foreground">{fmtNum(a.days.reduce((x, y) => x + y, 0))}</span> / {t.days14} · {fmtNum(a.total)} {t.sessionsWord}</span>
                 <span className="whitespace-nowrap">{ago(a.last, lang)}</span>
               </div>
             </Link>
@@ -114,22 +116,22 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Panel title={t.activityFeed} actions={<Link href="/sessions" className="text-xs text-primary hover:underline">{t.viewAll}</Link>} bodyClass="p-0">
+        <Panel title={t.activityFeed} actions={<Link href="/sessions" className="text-xs text-primary-text hover:underline">{t.viewAll}</Link>} bodyClass="p-0">
           <ul className="divide-y divide-border/60">
             {feed.map((s) => (
               <li key={s.id} className="flex items-start gap-3 px-4 py-3 hover:bg-secondary/25">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/sessions/${s.id}`} className="line-clamp-2 text-sm font-medium text-slate-100 hover:text-primary">{s.title ?? s.externalId}</Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                    <AgentBadge agent={s.agent} className="text-[11px]" />
-                    {s.project && <Link href={`/projects/${s.project.id}`} className="max-w-48 truncate hover:text-slate-200">{s.project.name}</Link>}
+                  <Link href={`/sessions/${s.id}`} className="line-clamp-2 text-sm font-medium text-foreground hover:text-primary-text">{s.title ?? s.externalId}</Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <AgentBadge agent={s.agent} className="text-xs" />
+                    {s.project && <Link href={`/projects/${s.project.id}`} className="max-w-48 truncate hover:text-foreground">{s.project.name}</Link>}
                     <span>{s.userMessageCount} {t.promptsWord} · {s.toolCallCount} {t.toolCalls}</span>
                     <span className="whitespace-nowrap">{ago(s.endedAt, lang)}</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <EndStatePill state={s.endState} />
-                  <Link href={`/sessions/${s.id}?tab=continue`} className="text-[11px] font-medium text-cyan hover:underline">{t.continueShort}</Link>
+                  <Link href={`/sessions/${s.id}?tab=continue`} className="text-xs font-medium text-cyan hover:underline">{t.continueShort}</Link>
                 </div>
               </li>
             ))}
@@ -145,11 +147,11 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
                 {attention.map((s) => (
                   <li key={s.id} className="px-4 py-3">
                     <div className="flex items-start gap-2">
-                      <Link href={`/sessions/${s.id}`} className="line-clamp-2 min-w-0 flex-1 text-sm text-slate-100 hover:text-primary">{s.title ?? s.externalId}</Link>
+                      <Link href={`/sessions/${s.id}`} className="line-clamp-2 min-w-0 flex-1 text-sm text-foreground hover:text-primary-text">{s.title ?? s.externalId}</Link>
                       <EndStatePill state={s.endState} />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                      <AgentBadge agent={s.agent} className="text-[11px]" />
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <AgentBadge agent={s.agent} className="text-xs" />
                       {s.project && <span className="max-w-40 truncate">{s.project.name}</span>}
                       <span>{ago(s.endedAt, lang)}</span>
                       <Link href={`/sessions/${s.id}?tab=continue`} className="ms-auto font-medium text-cyan hover:underline">{t.continueShort}</Link>
@@ -160,21 +162,21 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
             )}
           </Panel>
 
-          <Panel title={t.projects} actions={<Link href="/projects" className="text-xs text-primary hover:underline">{t.viewAll}</Link>} bodyClass="p-0">
+          <Panel title={t.projects} actions={<Link href="/projects" className="text-xs text-primary-text hover:underline">{t.viewAll}</Link>} bodyClass="p-0">
             <ul className="divide-y divide-border/60">
               {projects.map((p) => (
                 <li key={p.id} className="flex items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/projects/${p.id}`} className="text-sm font-medium text-slate-100 hover:text-primary">{p.name}</Link>
-                    <div className="mt-0.5 line-clamp-1 font-mono text-[11px] text-slate-500" title={p.rootPath} dir="ltr">{p.rootPath}</div>
-                    <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
+                    <Link href={`/projects/${p.id}`} className="text-sm font-medium text-foreground hover:text-primary-text">{p.name}</Link>
+                    <div className="mt-0.5 line-clamp-1 font-mono text-xs text-subtle" title={p.rootPath} dir="ltr">{p.rootPath}</div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                       <span>{p._count.sessions} {t.sessionsWord}</span>
                       {p.tasks.length > 0 && <span className="text-warning">{p.tasks.length} {t.unfinished}</span>}
                       {!p.pathExists && p.pathVerified && <span className="text-danger">{t.folderMissing}</span>}
                       <span>{ago(p.lastActivityAt, lang)}</span>
                     </div>
                   </div>
-                  <Link href={`/projects/${p.id}?tab=continue`} className="shrink-0 text-[11px] font-medium text-cyan hover:underline">{t.continueShort}</Link>
+                  <Link href={`/projects/${p.id}?tab=continue`} className="shrink-0 text-xs font-medium text-cyan hover:underline">{t.continueShort}</Link>
                 </li>
               ))}
             </ul>

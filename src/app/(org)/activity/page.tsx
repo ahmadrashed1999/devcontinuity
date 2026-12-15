@@ -3,7 +3,9 @@ import { ActivityLive } from '@/modules/org/ui';
 import { PageHeader, Panel } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { fmtDate } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('activity');
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +24,10 @@ export default async function ActivityPage() {
               {audit.map((a) => (
                 <tr key={a.id} className="border-t border-border/60 first:border-0">
                   <td className="whitespace-nowrap p-2 text-muted-foreground">{fmtDate(a.at)}</td>
-                  <td className="p-2 text-slate-300">{a.actor}</td>
+                  <td className="p-2 text-fg-secondary">{a.actor}</td>
                   <td className="p-2 font-mono text-cyan">{a.action}</td>
-                  <td className="p-2 font-mono text-slate-500">{a.target}</td>
-                  <td className="max-w-xl truncate p-2 text-slate-500" title={a.detail ?? ''}>{a.detail}</td>
+                  <td className="p-2 font-mono text-subtle">{a.target}</td>
+                  <td className="max-w-xl truncate p-2 text-subtle" title={a.detail ?? ''}>{a.detail}</td>
                 </tr>
               ))}
             </tbody>

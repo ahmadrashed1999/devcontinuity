@@ -1,16 +1,16 @@
 import type { AgentComparison } from '@/server/compare';
 import type { Dict } from '@/lib/i18n';
-import { AGENT_HEX } from '@/lib/format';
+import { AGENT_COLORS } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const pct = (n: number | null) => (n == null ? null : `${Math.round(n * 100)}%`);
 const dec = (n: number | null, d = 1) => (n == null ? null : n.toFixed(d));
 
 function Cell({ value, bar, tone, na }: { value: string | null; bar?: number | null; tone?: string; na: string }) {
-  if (value == null) return <td className="px-3 py-2.5 text-end text-xs italic text-slate-500">{na}</td>;
+  if (value == null) return <td className="px-3 py-2.5 text-end text-xs italic text-subtle">{na}</td>;
   return (
     <td className="px-3 py-2.5 text-end">
-      <div className="tabular-nums text-slate-100">{value}</div>
+      <div className="tabular-nums text-foreground">{value}</div>
       {bar != null && (
         <div className="ms-auto mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-secondary" dir="ltr">
           <div className={cn('h-full rounded-full', tone)} style={{ width: `${Math.round(Math.min(1, bar) * 100)}%` }} />
@@ -46,17 +46,17 @@ export function AgentCompare({ agents, days, t }: { agents: AgentComparison[]; d
             {agents.map((a) => (
               <tr key={a.agent} className={cn('border-b border-border/50', !a.enoughData && 'opacity-70')}>
                 <td className="px-4 py-2.5">
-                  <span className="font-medium" style={{ color: AGENT_HEX[a.agent] ?? '#e2e8f0' }}>{a.label}</span>
-                  {!a.enoughData && <div className="text-[11px] text-warning">{t.compareNotEnough.replace('{n}', '5')}</div>}
+                  <span className={`font-medium ${AGENT_COLORS[a.agent] ?? 'text-foreground'}`}>{a.label}</span>
+                  {!a.enoughData && <div className="text-xs text-warning">{t.compareNotEnough.replace('{n}', '5')}</div>}
                 </td>
-                <td className="px-3 py-2.5 text-end tabular-nums text-slate-100">{a.sessions}</td>
+                <td className="px-3 py-2.5 text-end tabular-nums text-foreground">{a.sessions}</td>
                 <Cell na={t.compareNa} value={pct(a.completionRate)} bar={a.completionRate} tone="bg-success" />
                 <Cell na={t.compareNa} value={pct(a.interruptionRate)} bar={a.interruptionRate} tone="bg-warning" />
                 <Cell na={t.compareNa} value={pct(a.errorRate)} bar={a.errorRate} tone="bg-danger" />
                 <Cell na={t.compareNa} value={dec(a.toolsPerPrompt)} bar={a.toolsPerPrompt == null ? null : a.toolsPerPrompt / maxTools} tone="bg-primary" />
                 <Cell na={t.compareNa} value={dec(a.filesPerSession)} bar={a.filesPerSession == null ? null : a.filesPerSession / maxFiles} tone="bg-cyan" />
                 <td className="px-4 py-2.5 text-end">
-                  {a.costPerCompleted != null ? <span className="tabular-nums text-slate-100">${a.costPerCompleted.toFixed(2)}</span> : <span className="text-xs italic text-slate-500" title={t.compareCostHelp}>{a.costedSessions ? t.compareFewCosted.replace('{n}', String(a.costedSessions)) : t.compareNoCost}</span>}
+                  {a.costPerCompleted != null ? <span className="tabular-nums text-foreground">${a.costPerCompleted.toFixed(2)}</span> : <span className="text-xs italic text-subtle" title={t.compareCostHelp}>{a.costedSessions ? t.compareFewCosted.replace('{n}', String(a.costedSessions)) : t.compareNoCost}</span>}
                 </td>
               </tr>
             ))}

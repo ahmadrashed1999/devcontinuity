@@ -106,11 +106,11 @@ function Sign({ position, text, color = '#0f172a', sub, onClick }: { position: [
       <button
         type="button"
         onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
-        className={onClick ? 'cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-center text-[11px] font-semibold text-white shadow-md hover:brightness-110' : 'whitespace-nowrap rounded-md px-2 py-1 text-center text-[11px] font-semibold text-white shadow-md'}
+        className={onClick ? 'cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-center text-xs font-semibold text-white shadow-md hover:brightness-110' : 'whitespace-nowrap rounded-md px-2 py-1 text-center text-xs font-semibold text-white shadow-md'}
         style={{ background: color }}
       >
         {text}
-        {sub && <div className="text-[9px] font-normal text-white/70">{sub}</div>}
+        {sub && <div className="text-[9px] font-normal text-white/80">{sub}</div>}
       </button>
     </Html>
   );

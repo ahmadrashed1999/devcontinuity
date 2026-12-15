@@ -153,7 +153,7 @@ export function WrappedShare({ stats, fileName }: { stats: ShareStats; fileName:
     }
   };
   return (
-    <button onClick={download} disabled={busy} className="inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-primary to-cyan px-4 text-sm font-semibold text-white shadow-lg shadow-primary/20 hover:opacity-90 disabled:opacity-60">
+    <button onClick={download} disabled={busy} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
       {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
       {t.wrappedDownload}
     </button>

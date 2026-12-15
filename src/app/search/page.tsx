@@ -4,7 +4,9 @@ import { Empty, PageHeader, Pager, Panel, Pill, Snippet, StatusPill, qs } from '
 import { ensureDb, prisma } from '@/server/db';
 import { globalSearch } from '@/server/search';
 import { AGENT_COLORS, fmtDate, fmtNum, agentName } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('search');
 
 export const dynamic = 'force-dynamic';
 const LIMIT = 40;
@@ -35,23 +37,23 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
               {r.events.hits.map((h) => (
                 <Link key={h.eventId} href={`/sessions/${h.sessionId}?seq=${h.seq}`} className="block rounded-xl border border-border bg-card p-3 hover:border-primary/50">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Pill className="border-border text-slate-400">{h.kind.replace(/_/g, ' ')}{h.toolName ? ` · ${h.toolName}` : ''}</Pill>
-                    <span className="text-slate-200">{h.sessionTitle ?? h.sessionId}</span>
+                    <Pill className="border-border text-muted-foreground">{h.kind.replace(/_/g, ' ')}{h.toolName ? ` · ${h.toolName}` : ''}</Pill>
+                    <span className="text-foreground">{h.sessionTitle ?? h.sessionId}</span>
                     <span className={AGENT_COLORS[h.agent]}>{agentName(h.agent)}</span>
                     <span className="text-muted-foreground">{h.projectName}</span>
-                    <span className="ms-auto text-slate-500">{fmtDate(h.timestamp)}</span>
+                    <span className="ms-auto text-subtle">{fmtDate(h.timestamp)}</span>
                   </div>
-                  <div className="mt-1.5 line-clamp-4 whitespace-pre-wrap break-words text-sm text-slate-300"><Snippet text={h.snippet} /></div>
+                  <div className="mt-1.5 line-clamp-4 whitespace-pre-wrap break-words text-sm text-fg-secondary"><Snippet text={h.snippet} /></div>
                 </Link>
               ))}
             </div>
             <Pager total={Math.min(r.events.total, 5000)} offset={offset} limit={LIMIT} base={`/search${qs({ q, projectId: s('projectId'), agent: s('agent'), kind: s('kind') })}`} />
           </div>
           <div className="space-y-3">
-            <Panel title={`Projects (${r.projects.length})`}>{r.projects.map((p) => <Link key={p.id} href={`/projects/${p.id}`} className="block truncate text-sm text-slate-200 hover:text-primary">{p.name}</Link>)}{r.projects.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
-            <Panel title={`Sessions (${r.sessions.length})`}>{r.sessions.map((x) => <Link key={x.id} href={`/sessions/${x.id}`} className="block truncate text-sm text-slate-200 hover:text-primary">{x.title ?? x.id}</Link>)}{r.sessions.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
-            <Panel title={`Tasks (${r.tasks.length})`}>{r.tasks.map((x) => <div key={x.id} className="flex items-center gap-2 py-0.5"><StatusPill status={x.status} /><span className="truncate text-sm text-slate-300">{x.title}</span></div>)}{r.tasks.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
-            <Panel title={`Knowledge (${r.knowledge.length})`}>{r.knowledge.map((x) => <Link key={x.id} href={`/knowledge?projectId=${x.projectId}`} className="block truncate text-sm text-slate-300 hover:text-primary">{x.kind}: {x.title}</Link>)}{r.knowledge.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
+            <Panel title={`Projects (${r.projects.length})`}>{r.projects.map((p) => <Link key={p.id} href={`/projects/${p.id}`} className="block truncate text-sm text-foreground hover:text-primary-text">{p.name}</Link>)}{r.projects.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
+            <Panel title={`Sessions (${r.sessions.length})`}>{r.sessions.map((x) => <Link key={x.id} href={`/sessions/${x.id}`} className="block truncate text-sm text-foreground hover:text-primary-text">{x.title ?? x.id}</Link>)}{r.sessions.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
+            <Panel title={`Tasks (${r.tasks.length})`}>{r.tasks.map((x) => <div key={x.id} className="flex items-center gap-2 py-0.5"><StatusPill status={x.status} /><span className="truncate text-sm text-fg-secondary">{x.title}</span></div>)}{r.tasks.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
+            <Panel title={`Knowledge (${r.knowledge.length})`}>{r.knowledge.map((x) => <Link key={x.id} href={`/knowledge?projectId=${x.projectId}`} className="block truncate text-sm text-fg-secondary hover:text-primary-text">{x.kind}: {x.title}</Link>)}{r.knowledge.length === 0 && <span className="text-xs text-muted-foreground">none</span>}</Panel>
           </div>
         </div>
       )}

@@ -50,7 +50,7 @@ function Raw({ sessionId, seq }: { sessionId: string; seq: number }) {
   if (!data) return <Loader2 className="size-3.5 animate-spin text-muted-foreground" />;
   const d = data as { available: boolean; reason?: string; record?: unknown; text?: string; bytes?: number };
   if (!d.available) return <div className="text-xs text-muted-foreground">{d.reason}</div>;
-  return <pre className="max-h-96 overflow-auto rounded-md bg-black/40 p-2 font-mono text-[11px] text-slate-300">{d.record !== undefined ? JSON.stringify(d.record, null, 2) : d.text}</pre>;
+  return <pre className="max-h-96 overflow-auto rounded-md bg-sunken p-2 font-mono text-xs text-fg-secondary">{d.record !== undefined ? JSON.stringify(d.record, null, 2) : d.text}</pre>;
 }
 
 function EventRow({ e, sessionId }: { e: Ev; sessionId: string }) {
@@ -70,23 +70,23 @@ function EventRow({ e, sessionId }: { e: Ev; sessionId: string }) {
     <div className={cn('rounded-lg border border-border border-s-2 bg-card/70 px-3 py-2', TONE[e.kind] ?? 'border-s-transparent', e.isError && 'bg-danger/5', e.isMeta && 'opacity-75')}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Icon className={cn('size-3.5', e.isError ? 'text-danger' : 'text-muted-foreground')} />
-        <span className={cn('font-medium', e.kind === 'user_message' && !e.isMeta ? 'text-indigo-300' : e.kind === 'assistant_message' ? 'text-cyan' : 'text-slate-300')}>{title}</span>
+        <span className={cn('font-medium', e.kind === 'user_message' && !e.isMeta ? 'text-indigo-300' : e.kind === 'assistant_message' ? 'text-cyan' : 'text-fg-secondary')}>{title}</span>
         {e.isError && <span className="text-danger">error</span>}
         {e.isSidechain && <span className="text-violet-300">sidechain</span>}
-        {e.filePath && <span className="truncate font-mono text-[11px] text-slate-400" title={e.filePath}>{e.filePath}</span>}
-        <span className="ms-auto text-[11px] text-slate-500">#{e.seq} · {fmtDate(e.timestamp)}</span>
-        <button onClick={() => setRaw(!raw)} className="text-[11px] text-slate-500 hover:text-slate-200">{raw ? 'hide raw' : 'raw JSON'}</button>
+        {e.filePath && <span className="truncate font-mono text-xs text-muted-foreground" title={e.filePath}>{e.filePath}</span>}
+        <span className="ms-auto text-xs text-subtle">#{e.seq} · {fmtDate(e.timestamp)}</span>
+        <button onClick={() => setRaw(!raw)} className="text-xs text-subtle hover:text-foreground">{raw ? 'hide raw' : 'raw JSON'}</button>
       </div>
       {e.text && (
-        <div className={cn('mt-1.5 whitespace-pre-wrap break-words text-sm', isConversation ? 'text-slate-200' : 'font-mono text-xs text-slate-400')}>
+        <div className={cn('mt-1.5 whitespace-pre-wrap break-words text-sm', isConversation ? 'text-foreground' : 'font-mono text-xs text-muted-foreground')}>
           {show}
           {long && (
-            <button onClick={() => setOpen(!open)} className="ms-1 inline-flex items-center text-xs text-primary">
+            <button onClick={() => setOpen(!open)} className="ms-1 inline-flex items-center text-xs text-primary-text">
               {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
               {open ? 'less' : 'more'}
             </button>
           )}
-          {e.truncated && <div className="mt-1 text-[11px] text-warning">Text truncated in the database. Use &quot;raw JSON&quot; for the full original record.</div>}
+          {e.truncated && <div className="mt-1 text-xs text-warning">Text truncated in the database. Use &quot;raw JSON&quot; for the full original record.</div>}
         </div>
       )}
       {raw && <div className="mt-2"><Raw sessionId={sessionId} seq={e.seq} /></div>}
@@ -135,7 +135,7 @@ export function SessionTimeline({ sessionId, initialSeq }: { sessionId: string; 
     <div>
       <div className="sticky top-14 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/95 p-2 backdrop-blur">
         {GROUPS.map((g) => (
-          <button key={g.id} onClick={() => setGroups((cur) => (cur.includes(g.id) ? cur.filter((x) => x !== g.id) : [...cur, g.id]))} className={cn('rounded-md border px-2 py-1 text-xs', groups.includes(g.id) ? 'border-primary/60 bg-primary/15 text-white' : 'border-border text-slate-400')}>
+          <button key={g.id} onClick={() => setGroups((cur) => (cur.includes(g.id) ? cur.filter((x) => x !== g.id) : [...cur, g.id]))} className={cn('rounded-md border px-2 py-1 text-xs', groups.includes(g.id) ? 'border-primary/60 bg-primary/15 text-foreground' : 'border-border text-muted-foreground')}>
             {g.label}
           </button>
         ))}
@@ -146,11 +146,11 @@ export function SessionTimeline({ sessionId, initialSeq }: { sessionId: string; 
             setApplied(query.trim());
           }}
         >
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter text in this session" className="h-7 w-56 rounded-md border border-border bg-card px-2 text-xs" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter text in this session" aria-label="Filter text in this session" className="h-7 w-56 rounded-md border border-border bg-card px-2 text-xs" />
           <button className="h-7 rounded-md bg-secondary px-2 text-xs">Filter</button>
         </form>
       </div>
-      {initialSeq !== undefined && <div className="mb-2 text-xs text-muted-foreground">Starting near event #{initialSeq}. <button className="text-primary" onClick={() => fetchPage(undefined, true)}>Load from the beginning</button></div>}
+      {initialSeq !== undefined && <div className="mb-2 text-xs text-muted-foreground">Starting near event #{initialSeq}. <button className="text-primary-text" onClick={() => fetchPage(undefined, true)}>Load from the beginning</button></div>}
       {err && <div className="mb-2 text-sm text-danger">{err}</div>}
       <div className="space-y-2">
         {events.map((e) => (

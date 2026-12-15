@@ -154,26 +154,8 @@ export interface Floor {
 
 // ---------------- deterministic colours ----------------
 
-const PALETTE = [
-  '#6366f1',
-  '#0ea5e9',
-  '#14b8a6',
-  '#22c55e',
-  '#84cc16',
-  '#eab308',
-  '#f59e0b',
-  '#f97316',
-  '#ef4444',
-  '#ec4899',
-  '#a855f7',
-  '#8b5cf6',
-  '#0891b2',
-  '#059669',
-  '#ca8a04',
-  '#dc2626',
-  '#db2777',
-  '#7c3aed',
-];
+/** The 8 department accents from the design system (no red: red means danger). Mid tones so they read on dark and light floors. */
+const PALETTE = ['#6366f1', '#14b8a6', '#eab308', '#ec4899', '#0ea5e9', '#84cc16', '#8b5cf6', '#f97316'];
 
 /** Stable 32-bit string hash. */
 export function hashString(value: string): number {
