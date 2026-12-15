@@ -10,6 +10,7 @@ import { isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
 import { getPageAuth } from '@/server/auth/page-auth';
 import { getInboxCounts } from '@/server/inbox';
+import { getCompanyName } from '@/server/setup';
 import './globals.css';
 
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
@@ -24,9 +25,10 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
   const lang: Lang = (await cookies()).get('dc_lang')?.value === 'ar' ? 'ar' : 'en';
   // The menu must render even when the database is not set up yet.
-  const aiOrg = await ensureDb()
-    .then(() => aiOrgEnabled())
-    .catch(() => false);
+  const boot = await ensureDb()
+    .then(async () => ({ aiOrg: await aiOrgEnabled(), companyName: await getCompanyName().catch(() => '') }))
+    .catch(() => ({ aiOrg: false, companyName: '' }));
+  const aiOrg = boot.aiOrg;
   const pageAuth = await getPageAuth().catch(() => null);
   if (pageAuth?.mode === 'server' && !pageAuth.actor && !pageAuth.pathname.startsWith('/signin')) {
     const error = pageAuth.reason === 'not_invited' ? 'not_invited' : pageAuth.reason === 'disabled' ? 'disabled' : '';
@@ -38,7 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       {/* browser extensions (Grammarly) add attributes to body before hydration */}
       <body className="min-h-full" suppressHydrationWarning>
         <LangProvider lang={lang}>
-          <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()} auth={pageAuth?.mode === 'server' ? pageAuth.auth : null} perms={pageAuth?.mode === 'server' ? pageAuth.permissions : null} server={pageAuth?.mode === 'server'} inboxCount={inboxCount}>
+          <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()} auth={pageAuth?.mode === 'server' ? pageAuth.auth : null} perms={pageAuth?.mode === 'server' ? pageAuth.permissions : null} server={pageAuth?.mode === 'server'} inboxCount={inboxCount} companyName={boot.companyName}>
             {children}
           </Shell>
         </LangProvider>

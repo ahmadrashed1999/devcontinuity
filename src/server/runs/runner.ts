@@ -82,10 +82,13 @@ export async function runServerCliRun(input: { runId: string; executor: string; 
   }
 }
 
-/** Kill switch: stops every running ECS run and expires its token. Safe to call from the API and worker. */
-export async function stopActiveServerRuns(reason = 'Kill switch'): Promise<number> {
+/** Kill switch: stops running ECS runs (all, or only those of the given departments) and expires their tokens. Safe to call from the API and worker. */
+export async function stopActiveServerRuns(reason = 'Kill switch', opts: { departmentIds?: string[] } = {}): Promise<number> {
   const db = prisma();
-  const runs = await db.run.findMany({ where: { status: 'running', taskArn: { not: null } }, select: { id: true, taskArn: true, workItemId: true } });
+  const runs = await db.run.findMany({
+    where: { status: 'running', taskArn: { not: null }, ...(opts.departmentIds ? { workItem: { departmentId: { in: opts.departmentIds } } } : {}) },
+    select: { id: true, taskArn: true, workItemId: true },
+  });
   let stopped = 0;
   for (const r of runs) {
     await stopEcsRunTask(r.taskArn, reason);

@@ -8,6 +8,41 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Easy configuration (Phase 6):**
+  - **Setup wizard (`/setup`):** five guided steps for company name (shown in the sidebar), sign-in
+    method (AWS ALB, app-level OIDC or email magic links, using the environment methods that are
+    configured; the chosen method is enforced on `/signin`), AI providers (reusing the provider,
+    route and budget settings), an organization template (with a one-click enable for the AI
+    organization module) and inviting people from CSV. Setup state is saved in settings
+    (`GET/PUT /api/setup`); admins only in server mode.
+  - **CSV people import:** columns `name, email, department, title, manager`; a safe RFC-4180 CSV
+    reader (quoted fields, BOM, CRLF), preview with row-level errors, and an atomic import that
+    creates missing departments, user accounts, department memberships and **human seats**
+    (`Role.kind = human`) with reporting lines resolved by manager email or name. Duplicate
+    emails, disabled users, unknown managers and missing fields are reported before writing
+    (`POST /api/people/import`). Available in the wizard and Settings → People.
+  - **Role catalog and organization templates:** 12 ready-made roles in the Skills Shop style
+    (Accountant, QA Engineer, Recruiter, Content Writer, Customer Support, Data Analyst, Sales
+    Representative, Project Manager, Social Media Manager, UI/UX Designer, DevOps Engineer,
+    Contract Reviewer) that can be added to any department, plus three complete templates
+    (Software company, Agency, E-commerce) that create departments and roles in one step while
+    skipping existing keys (`GET /api/org/catalog`, `POST /api/org/catalog/apply`,
+    `GET /api/org/templates`, `POST /api/org/templates/apply`).
+  - **Configuration as YAML (`/setup?tab=config`):** export the whole organization (company name,
+    AI budget, policies, departments and budgets, people and memberships, custom agents, roles
+    with rules/instructions, executor/model route, autonomy, allowed commands, reporting lines)
+    as a versioned YAML file; paste or upload a file, see schema validation errors, preview a
+    field-level dry-run diff (creates/updates/removes/unchanged plus warnings) and apply only with
+    the preview hash (stale previews are refused with 409). Uses `zod` + `yaml`; import is
+    upsert-based for departments/people/roles (omitted entities are kept and listed as warnings),
+    custom agents are an exact list, and lowering the autonomy limit clamps existing roles
+    (`GET /api/org/config`, `POST /api/org/config/preview`, `POST /api/org/config/apply`).
+  - **Company policies (`/setup?tab=policies`):** allowed agent executors (null = all, or an
+    explicit list of API/built-in/custom agents), maximum autonomy per role (enforced on role
+    create/update, templates, catalog, YAML and the engine, and existing roles are lowered when
+    the limit drops), department budgets editable in one place, and per-department kill switches
+    that pause queued work, abort running runs/tasks and stop isolated ECS runs for that
+    department while keeping the queue (`GET/PUT /api/org/policy`).
 - **Humans and agents together in the Virtual Office (Phase 5):**
   - **Human seats:** a role is now either an agent or a person (`Role.kind`, `Role.userId`). Hire
     and profile editors in the Virtual Office let managers/admins create human seats, link an active

@@ -8,6 +8,10 @@ import { stopActiveServerRuns } from '@/server/runs/runner';
 import { CLI_EXECUTORS, CUSTOM_PREFIX, EXECUTOR_PRESETS, cleanCustomExecutors, getCustomExecutors } from './server/executors';
 import { seedOrg } from './server/seed';
 import { officeRoutes } from './office-api';
+import { applyCatalogRole, applyOrgTemplate, getOrgTemplates, getRoleCatalog } from './server/templates';
+import { applyOrgConfig, exportOrgConfig, previewOrgConfig } from './server/config-file';
+import { AUTONOMY_LEVELS, availableExecutors, effectiveAutonomy, executorAllowed, getCompanyPolicies, isAutonomyLevel, killedDepartmentIds, setCompanyPolicies } from './server/policies';
+import { stopDepartmentWork } from './server/engine';
 import type { Route } from '@/server/api/routes';
 import { currentActor } from '@/server/auth/context';
 import { can } from '@/server/auth/permissions';
@@ -68,6 +72,7 @@ export const orgRoutes: Route[] = [
     const b = await body(req);
     need(str(b.key) && /^[a-z0-9_]{2,40}$/.test(String(b.key)) && str(b.title) && str(b.departmentId), 'key, title and departmentId are required.');
     const kind = b.kind === 'human' ? 'human' : 'agent';
+    const policy = await getCompanyPolicies();
     let userId: string | null = null;
     if (kind === 'human') {
       need(typeof b.userId === 'string' && b.userId.trim(), 'A human role needs a userId (the person filling the seat).');
@@ -75,12 +80,20 @@ export const orgRoutes: Route[] = [
       need(u, 'Unknown or disabled user for this human role.');
       userId = u.id;
     }
-    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', kind, userId, reportsToKey: str(b.reportsToKey) ?? null, executor: kind === 'human' ? 'api' : (await validExecutor(b.executor)) ? String(b.executor) : 'api', modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: AUTONOMY.includes(String(b.autonomy)) ? String(b.autonomy) : 'L1', sort: 500 } });
-    await audit('owner', 'role.create', role.key, { kind });
+    const executor = kind === 'human' ? 'api' : (await validExecutor(b.executor)) ? String(b.executor) : 'api';
+    if (kind === 'agent') need(await executorAllowed(executor, policy), `Company policy does not allow the executor "${executor}".`);
+    need(b.autonomy === undefined || AUTONOMY.includes(String(b.autonomy)), 'Invalid autonomy level.');
+    const requestedAutonomy = b.autonomy !== undefined ? String(b.autonomy) : 'L1';
+    need(isAutonomyLevel(requestedAutonomy) && (AUTONOMY_LEVELS.indexOf(requestedAutonomy) <= AUTONOMY_LEVELS.indexOf(policy.autonomyLimit)), `Autonomy ${requestedAutonomy} exceeds the company limit ${policy.autonomyLimit}.`);
+    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', kind, userId, reportsToKey: str(b.reportsToKey) ?? null, executor, modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: effectiveAutonomy(requestedAutonomy, policy.autonomyLimit), sort: 500 } });
+    await audit('owner', 'role.create', role.key, { kind, executor });
     return json(role, 201);
   }, { action: 'org.role', department: departmentFromBody }],
   ['PATCH', 'roles/:id', async (req, [id]) => {
     const b = await body(req);
+    const existing = await prisma().role.findUnique({ where: { id }, select: { id: true, kind: true, executor: true, autonomy: true } });
+    need(existing, 'Role not found.');
+    const policy = await getCompanyPolicies();
     const data: Record<string, unknown> = {};
     for (const k of ['title', 'titleAr', 'instructions', 'reportsToKey']) if (typeof b[k] === 'string') data[k] = str(b[k], 8000);
     if (typeof b.modelRoute === 'string') data.modelRoute = str(b.modelRoute, 200);
@@ -91,7 +104,9 @@ export const orgRoutes: Route[] = [
     }
     if (b.autonomy !== undefined) {
       need(AUTONOMY.includes(String(b.autonomy)), 'Invalid autonomy level.');
-      data.autonomy = b.autonomy;
+      const requested = String(b.autonomy);
+      need(isAutonomyLevel(requested) && AUTONOMY_LEVELS.indexOf(requested) <= AUTONOMY_LEVELS.indexOf(policy.autonomyLimit), `Autonomy ${requested} exceeds the company limit ${policy.autonomyLimit}.`);
+      data.autonomy = effectiveAutonomy(requested, policy.autonomyLimit);
     }
     if (Array.isArray(b.allowedCommands)) data.allowedCommands = JSON.stringify(b.allowedCommands.map((c) => validateCommand(String(c))));
     if (typeof b.departmentId === 'string') data.departmentId = b.departmentId;
@@ -110,13 +125,17 @@ export const orgRoutes: Route[] = [
         if (b.kind === undefined) data.kind = 'human';
       } else if (b.userId === null) data.userId = null;
     }
+    const finalKind = typeof data.kind === 'string' ? data.kind : existing.kind;
+    const finalExecutor = typeof data.executor === 'string' ? data.executor : existing.executor;
+    if (finalKind === 'agent') need(await executorAllowed(finalExecutor, policy), `Company policy does not allow the executor "${finalExecutor}".`);
     await audit('owner', 'role.update', id, data);
     return json(await prisma().role.update({ where: { id }, data }));
   }, { action: 'org.role', department: departmentFromRoleId }],
   ['POST', 'org/executors', async (req) => {
     const b = await body(req);
     need(await validExecutor(b.executor), 'Invalid executor.');
-    const where = b.scope === 'all' ? { level: 'worker' } : { level: 'worker', autonomy: { in: ['L2', 'L3'] } };
+    need(await executorAllowed(String(b.executor)), `Company policy does not allow the executor "${String(b.executor)}".`);
+    const where = b.scope === 'all' ? { level: 'worker', kind: 'agent' } : { level: 'worker', kind: 'agent', autonomy: { in: ['L2', 'L3'] } };
     const r = await prisma().role.updateMany({ where, data: { executor: String(b.executor) } });
     await audit('owner', 'org.executors', String(b.executor), { scope: b.scope, count: r.count });
     return json({ updated: r.count });
@@ -198,6 +217,64 @@ export const orgRoutes: Route[] = [
     await audit('owner', 'org.executors', null, { keys: agents.map((a) => a.key) });
     return json({ custom: agents });
   }, { action: 'org' }],
+
+  // ---------- Phase 6: easy configuration (catalog, templates, YAML, company policies) ----------
+  ['GET', 'org/catalog', async () => json(await getRoleCatalog()), { action: 'read' }],
+  ['POST', 'org/catalog/apply', async (req) => {
+    const b = await body(req);
+    const r = await applyCatalogRole(b);
+    await audit('owner', 'org.catalog.apply', r.role.key, { catalogId: String(b.catalogId ?? ''), departmentId: r.role.departmentId });
+    return json(r, 201);
+  }, { action: 'org.role', department: departmentFromBody }],
+  ['GET', 'org/templates', async () => json({ templates: await getOrgTemplates() }), { action: 'read' }],
+  ['POST', 'org/templates/apply', async (req) => {
+    const b = await body(req);
+    const r = await applyOrgTemplate(b.templateId);
+    await audit('owner', 'org.template.apply', r.template, { departmentsCreated: r.departmentsCreated, rolesCreated: r.rolesCreated, skipped: r.skipped });
+    return json(r, 201);
+  }, { action: 'org' }],
+  ['GET', 'org/policy', async () => {
+    const [policies, executors, depts] = await Promise.all([
+      getCompanyPolicies(),
+      availableExecutors(),
+      prisma().department.findMany({ orderBy: [{ sort: 'asc' }, { key: 'asc' }], select: { id: true, key: true, name: true, nameAr: true, budgetUsd: true, enabled: true } }),
+    ]);
+    return json({
+      policies,
+      executors,
+      departments: depts.map((d) => ({ ...d, killSwitch: policies.departmentKillSwitches[d.key] === true })),
+    });
+  }, { action: 'config' }],
+  ['PUT', 'org/policy', async (req) => {
+    const b = await body(req);
+    const r = await setCompanyPolicies({ allowedExecutors: b.allowedExecutors, autonomyLimit: b.autonomyLimit, departmentKillSwitches: b.departmentKillSwitches });
+    if (r.killedDepartmentIds.length) await stopDepartmentWork(r.killedDepartmentIds);
+    if (b.departmentBudgets !== undefined) {
+      if (!b.departmentBudgets || typeof b.departmentBudgets !== 'object' || Array.isArray(b.departmentBudgets)) throw new PathError('departmentBudgets must be an object of department keys to a number or null.');
+      const depts = await prisma().department.findMany({ select: { key: true } });
+      const known = new Set(depts.map((d) => d.key));
+      for (const [key, raw] of Object.entries(b.departmentBudgets as Record<string, unknown>)) {
+        if (!known.has(key)) throw new PathError(`Unknown department: ${key}.`);
+        if (raw !== null && (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0)) throw new PathError(`Invalid budget for ${key}: use zero or a positive number, or null for no budget.`);
+        await prisma().department.update({ where: { key }, data: { budgetUsd: raw === null ? null : Number(raw) } });
+      }
+    }
+    await audit('owner', 'org.policy.update', null, { allowedExecutors: r.policies.allowedExecutors, autonomyLimit: r.policies.autonomyLimit, killedDepartments: Object.keys(r.policies.departmentKillSwitches), changedRoles: r.changedRoles, budgets: b.departmentBudgets !== undefined });
+    return json({ policies: r.policies, changedRoles: r.changedRoles, killedDepartments: r.killedDepartmentIds.length });
+  }, { action: 'config' }],
+  ['GET', 'org/config', async () => json(await exportOrgConfig()), { action: 'config' }],
+  ['POST', 'org/config/preview', async (req) => {
+    const b = await body(req);
+    return json(await previewOrgConfig(typeof b.yaml === 'string' ? b.yaml : ''));
+  }, { action: 'config' }],
+  ['POST', 'org/config/apply', async (req) => {
+    const b = await body(req);
+    const r = await applyOrgConfig(typeof b.yaml === 'string' ? b.yaml : '', b.hash);
+    const killed = await killedDepartmentIds();
+    if (killed.length) await stopDepartmentWork(killed);
+    await audit('owner', 'org.config.apply', null, { hash: r.hash, summary: r.summary, changedRoles: r.changedRoles });
+    return json(r);
+  }, { action: 'config' }],
 
   // ---------- Control ----------
   ['GET', 'killswitch', async () => json({ on: await getSetting('killSwitch', false) }), { action: 'read' }],

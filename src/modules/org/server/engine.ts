@@ -22,6 +22,7 @@ import { runAgentLoop } from './agent-loop';
 import { getCustomExecutors, isCliExecutor, runCliExecutor } from './executors';
 import { runnerConfig } from '@/server/runs/ecs';
 import { runServerCliRun, stopActiveServerRuns } from '@/server/runs/runner';
+import { effectiveAutonomy, executorAllowed, getCompanyPolicies, isDepartmentKilled, killedDepartmentIds } from './policies';
 
 /**
  * The AI organization engine: owner order → CEO plan → owner approval → department work in
@@ -46,6 +47,7 @@ interface Evidence {
 const TERMINAL = ['done', 'rejected', 'failed', 'cancelled'];
 const SENSITIVE = /(auth|login|password|token|secret|payment|stripe|checkout|crypto|\.env|composer\.json|package\.json|pubspec\.yaml|migration|permission|AndroidManifest|Info\.plist|middleware|policy|guard|upload)/i;
 const controllers = new Map<string, AbortController>();
+const runDepartments = new Map<string, string | null>();
 const active = new Set<string>();
 
 // ---------------- Worker claims ----------------
@@ -99,6 +101,23 @@ function release(kind: 'workItem' | 'order', id: string) {
 
 export function abortAll() {
   for (const c of controllers.values()) c.abort();
+}
+
+/** Department kill switch: abort running work in these departments and stop their isolated tasks. */
+export async function stopDepartmentWork(departmentIds: string[], reason = 'Department kill switch'): Promise<number> {
+  if (!departmentIds.length) return 0;
+  const set = new Set(departmentIds);
+  let aborted = 0;
+  for (const [runId, deptId] of runDepartments) {
+    if (!deptId || !set.has(deptId)) continue;
+    const c = controllers.get(runId);
+    if (c) {
+      c.abort();
+      aborted++;
+    }
+  }
+  const stopped = await stopActiveServerRuns(reason, { departmentIds }).catch(() => 0);
+  return aborted + stopped;
 }
 
 // ---------------- Orders & planning ----------------
@@ -223,6 +242,7 @@ async function stage<T>(item: Item, role: Role | null, purpose: string, executor
   const run = await db.run.create({ data: { workItemId: item.id, roleId: role?.id, purpose, executor } });
   const ac = new AbortController();
   controllers.set(run.id, ac);
+  runDepartments.set(run.id, item.departmentId ?? role?.departmentId ?? null);
   const lines: Promise<void>[] = [];
   const log = (l: string) => void lines.push(logTo(run.id, l));
   try {
@@ -239,6 +259,7 @@ async function stage<T>(item: Item, role: Role | null, purpose: string, executor
     throw e;
   } finally {
     controllers.delete(run.id);
+    runDepartments.delete(run.id);
   }
 }
 
@@ -318,6 +339,8 @@ async function doWork(item: Item, role: Role, ev: Evidence): Promise<void> {
   const db = prisma();
   const project = item.projectId ? await db.project.findUnique({ where: { id: item.projectId } }) : null;
   const executor = item.executor ?? role.executor;
+  const policies = await getCompanyPolicies();
+  if (!(await executorAllowed(executor, policies))) throw new Error(`The executor "${executor}" is not allowed by company policy.`);
   const ctxBase: CallContext = { origin: 'org', projectId: item.projectId, departmentId: item.departmentId, roleId: role.id };
   const handoff = await handoffInput(item);
   if (item.type === 'code') {
@@ -347,7 +370,7 @@ async function doWork(item: Item, role: Role, ev: Evidence): Promise<void> {
         const r = await runCliExecutor(executor, wt!, prompt, log, signal);
         return { status: r.ok ? 'done' : 'incomplete', summary: clip(r.output, 4000) };
       }
-      const r = await runAgentLoop({ root: wt!, system: `${role.instructions}\n\nYou are ${role.title} in the owner's AI organization.`, task: prompt, autonomy: role.autonomy, allowedCommands: parseJson<string[]>(role.allowedCommands, []), route: role.modelRoute, ctx: { ...ctxBase, runId }, log, signal });
+      const r = await runAgentLoop({ root: wt!, system: `${role.instructions}\n\nYou are ${role.title} in the owner's AI organization.`, task: prompt, autonomy: effectiveAutonomy(role.autonomy, policies.autonomyLimit), allowedCommands: parseJson<string[]>(role.allowedCommands, []), route: role.modelRoute, ctx: { ...ctxBase, runId }, log, signal });
       return { status: r.status, summary: r.summary, filesChanged: r.filesChanged };
     });
     const commit = await commitSandbox(wt, `${item.title}\n\nDevContinuity AI organization — ${role.title} (${executor})`);
@@ -432,7 +455,9 @@ async function qa(item: Item, ev: Evidence) {
     return;
   }
   const qaRole = await prisma().role.findFirst({ where: { key: 'qa_engineer', enabled: true } });
-  if (qaRole && qaRole.autonomy !== 'L2' && qaRole.autonomy !== 'L3') {
+  const qaPolicy = await getCompanyPolicies();
+  const qaAutonomy = qaRole ? effectiveAutonomy(qaRole.autonomy, qaPolicy.autonomyLimit) : null;
+  if (qaRole && qaAutonomy !== 'L2' && qaAutonomy !== 'L3') {
     ev.qa = { skipped: 'QA role is not allowed to run commands (autonomy below L2).' };
     return;
   }
@@ -518,7 +543,7 @@ async function processItem(id: string) {
     await sendToOwner(item, ev);
   } catch (e) {
     const msg = (e as Error).message;
-    const killed = await isKillSwitchOn();
+    const killed = (await isKillSwitchOn()) || (await isDepartmentKilled(item.departmentId));
     await db.workItem.update({ where: { id }, data: { status: killed ? 'queued' : 'failed', evidence: JSON.stringify({ ...ev, ownerMessage: msg }) } });
     if (!killed) await notify('error', 'An AI task failed', `${item.title}: ${msg}`, `/owner/orders?order=${item.orderId ?? ''}`);
     if (item.orderId) await checkOrder(item.orderId);
@@ -705,12 +730,22 @@ export async function tick(log: (m: string) => void = () => {}) {
     return;
   }
   const db = prisma();
+  const policies = await getCompanyPolicies();
+  const killedKeys = Object.entries(policies.departmentKillSwitches).filter(([, on]) => on).map(([k]) => k);
+  const killedIds = new Set(await killedDepartmentIds());
+  if (killedIds.size) {
+    const stopped = await stopDepartmentWork([...killedIds], 'Department kill switch');
+    if (stopped) log(`department kill switch: paused ${stopped} running task(s)`);
+  }
   await renewLeases();
   if (serverMode()) {
     const n = await recoverExpiredClaims();
     if (n) log(`requeued ${n} task(s) whose worker stopped`);
   }
-  const planning = await db.order.findFirst({ where: { status: 'planning', ...free(new Date()) }, orderBy: { createdAt: 'asc' } });
+  const planning = await db.order.findFirst({
+    where: { status: 'planning', ...free(new Date()), ...(killedKeys.length ? { OR: [{ departmentKey: null }, { departmentKey: { notIn: killedKeys } }] } : {}) },
+    orderBy: { createdAt: 'asc' },
+  });
   if (planning && !active.has(`plan:${planning.id}`) && (await claimOrder(planning.id))) {
     active.add(`plan:${planning.id}`);
     void planOrder(planning.id).finally(() => {
@@ -725,6 +760,7 @@ export async function tick(log: (m: string) => void = () => {}) {
   for (const q of queued) {
     if ([...active].filter((k) => !k.startsWith('plan:')).length >= maxConcurrent) break;
     if (active.has(q.id)) continue;
+    if (q.departmentId && killedIds.has(q.departmentId)) continue;
     const deps = parseJson<string[]>(q.dependsOn, []);
     if (deps.length) {
       const states = await db.workItem.findMany({ where: { id: { in: deps } }, select: { status: true } });

@@ -175,6 +175,37 @@ jumps to a desk, and large teams start on the 2D floor by default. Configure the
 `DEVCONTINUITY_OFFICE_2D_THRESHOLD`. Presence timeout defaults to 5 minutes and can be changed with
 `DEVCONTINUITY_PRESENCE_TIMEOUT_MS`.
 
+## Easy configuration (Setup page)
+
+Open **Setup** in the sidebar (or `/setup`). In server mode it is available to company admins; in
+personal mode the same wizard configures the local owner workspace.
+
+- **Setup wizard:** five steps — company name, sign-in method, AI providers, organization template
+  and inviting people. The company name appears in the sidebar. The selected sign-in method
+  (AWS ALB, app-level OIDC or email magic links) must be configured in the environment and is the
+  method offered on the sign-in page. The template step can turn on the AI organization module;
+  the invite step imports people from CSV.
+- **Organization templates:** Software company, Agency and E-commerce create ready-made
+  departments and roles in one step. Existing keys are skipped, so applying a template never
+  overwrites your edits.
+- **Role catalog:** readable ready-made roles (Accountant, QA Engineer, Recruiter, …) can be added
+  to any department from the Setup page or the Organization page.
+- **CSV people import:** Settings → People (server mode) and the wizard accept a CSV with columns
+  `name, email, department, title, manager` (`manager` is an email or name). Preview shows
+  row-level errors; importing creates missing departments, accounts, department memberships and
+  human seats with reporting lines. Existing users are linked instead of duplicated.
+- **Configuration file (YAML):** export the whole organization as versioned YAML to keep in Git.
+  Paste or upload a file, click **Preview changes** to see a field-level diff (creates, updates,
+  removals for custom agents, unchanged count and warnings), then **Apply changes**. Applying
+  requires the preview hash, refuses stale previews, and is upsert-based: departments, people and
+  roles missing from the file are left unchanged. Supported sections: `company` (name, AI budget,
+  policies), `departments` (with budgets), `people` (memberships), `agents` (custom agents),
+  `roles` (executor, model route, instructions/rules, autonomy, allowed commands, reporting).
+- **Company policies:** limit which agent executors roles may use, set the maximum autonomy level
+  (roles above it are lowered immediately and cannot exceed it), edit department budgets and turn
+  on per-department kill switches. A paused department keeps its queued tasks; running work is
+  stopped back to the queue and isolated ECS runs for that department are stopped.
+
 ## Connecting a machine to a company server
 
 With server mode, create a personal API token of kind **Connector** in **Settings → API tokens**

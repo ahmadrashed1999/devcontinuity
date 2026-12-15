@@ -1,11 +1,13 @@
 import { pagesAr, pagesEn } from './i18n-pages';
 import { officeAr, officeEn } from './i18n-office';
+import { setupAr, setupEn } from './i18n-setup';
 
 export type Lang = 'en' | 'ar';
 
 const en = {
   ...pagesEn,
   ...officeEn,
+  ...setupEn,
   appTagline: 'One log for every AI coding agent',
   dashboard: 'Overview',
   projects: 'Projects',
@@ -446,6 +448,7 @@ const en = {
 const ar: typeof en = {
   ...pagesAr,
   ...officeAr,
+  ...setupAr,
   appTagline: 'سجل واحد لكل وكلاء البرمجة بالذكاء الاصطناعي',
   dashboard: 'نظرة عامة',
   projects: 'المشاريع',

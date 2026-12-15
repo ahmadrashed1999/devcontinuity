@@ -290,6 +290,10 @@ redaction), agents can use the remote MCP endpoint `/api/mcp`, and CLI agents ru
 tasks per run. In the Virtual Office a seat can be a person or an agent: human tasks wait in the
 person's `/inbox` (decisions, reviews, tasks, mentions), presence shows online/away, humans and
 agents share chat threads, and Slack/Teams/email notifications can be configured in Settings.
+The `/setup` page adds an easy-configuration wizard (company, sign-in, AI providers, templates,
+CSV people import), a role catalog, organization templates, a versioned YAML configuration file
+with dry-run diff before applying, and company policies (allowed agents, autonomy limits,
+department budgets and per-department kill switches).
 Personal mode stays exactly as it is. See
 [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
 
