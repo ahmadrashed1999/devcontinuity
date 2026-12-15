@@ -8,6 +8,32 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Humans and agents together in the Virtual Office (Phase 5):**
+  - **Human seats:** a role is now either an agent or a person (`Role.kind`, `Role.userId`). Hire
+    and profile editors in the Virtual Office let managers/admins create human seats, link an active
+    person, and switch seat type. Human seats appear with distinct avatars/labels and live presence
+    (online/away based on `User.lastSeenAt`, `DEVCONTINUITY_PRESENCE_TIMEOUT_MS`, default 5 min).
+    In the engine, tasks assigned to a human seat wait in `waiting_human`; a human review step waits
+    for the reviewer, and submitting/approving/requesting changes continues QA, security and owner
+    review. Decision routing prefers a human head seat in the department before manager membership.
+  - **Inbox (`/inbox`):** assigned decisions, reviews waiting for the person, tasks assigned to the
+    person, and `@mentions`, with counts in the shell badge. API: `GET /api/inbox` (cursor
+    paginated), `POST /api/inbox/tasks/:id/result` (submit, approve, request changes; assignee or
+    company admin only), and mention read endpoints. Mentions resolve active people by email,
+    local part, id or name, exclude the author, redact secrets and track read state. Shared chat
+    threads store `ChatMessage.authorUserId`; a person filling a human seat replies on the human
+    side of their seat thread and messages to the seat land in their inbox.
+  - **Notifications:** `notify()` now also queues redacted Slack, Microsoft Teams and email
+    deliveries (`OutboundNotification`). Company webhooks and each person's own webhooks/email
+    preference are configured in **Settings → Notifications**; webhook URLs are validated,
+    encrypted in the vault (`notify:company:*`, `notify:user:<id>:*`) and never returned. The
+    worker delivers queued rows with atomic claims, exponential retry backoff up to 5 attempts,
+    and never logs URLs or secrets. Email uses the existing `DEVCONTINUITY_SMTP_*` settings.
+  - **Scale:** the Virtual Office shows one floor per department with a department selector, seat
+    search with jump-to-desk, and a configurable 2D default threshold (`officeTwoDThreshold` in
+    Settings → Organization limits, default 30, or `DEVCONTINUITY_OFFICE_2D_THRESHOLD`). List APIs
+    (sessions, tasks, knowledge, orders, decisions, audit, notifications, inbox) support cursor
+    pagination. Migration `20261215170000_humans_inbox` (SQLite and Postgres).
 - **Company connector, remote MCP and isolated agent runs (Phase 4):**
   - `devcontinuity connect --server <url>` stores the company URL and a personal **Connector** token in
     `data/connector.json` (owner-only 0600 permissions) and makes the hook recorder (`scripts/hook.mjs`),

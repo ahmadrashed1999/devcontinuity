@@ -287,7 +287,10 @@ and approvals routed to the right approver. Employee machines connect with
 `devcontinuity connect --server` (hooks, MCP logs and OTLP exporters send to the company server,
 with summaries-only/full-transcript privacy controls, private project filters and secret
 redaction), agents can use the remote MCP endpoint `/api/mcp`, and CLI agents run in isolated ECS
-tasks per run. Personal mode stays exactly as it is. See
+tasks per run. In the Virtual Office a seat can be a person or an agent: human tasks wait in the
+person's `/inbox` (decisions, reviews, tasks, mentions), presence shows online/away, humans and
+agents share chat threads, and Slack/Teams/email notifications can be configured in Settings.
+Personal mode stays exactly as it is. See
 [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
 
 ## Hosted demo

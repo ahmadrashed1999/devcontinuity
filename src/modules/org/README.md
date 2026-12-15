@@ -36,11 +36,20 @@ such action).
   are validated (no paths, `..`, separators or dotfiles) and every resolved path must stay inside
   the role folder.
 - **Threads:** one `ChatThread` per employee (`roleKey` = role key), plus `team` and `meeting`.
+  Messages store `authorUserId` in server mode; people filling human seats reply as the human side.
+- **Human seats:** a role has `kind` (`agent` | `human`) and, for people, `userId`. The engine puts
+  a human task or human review into `waiting_human` and notifies `/inbox`; the person submits,
+  approves or requests changes from `/inbox` (`POST /api/inbox/tasks/:id/result`) and the chain
+  continues to QA, security and owner review. Presence uses `User.lastSeenAt`.
 - **API:** `GET office`, `GET office/:roleKey`, `GET/POST office/:roleKey/files`,
   `DELETE office/:roleKey/files/:name`, `POST office/:roleKey/chat`,
   `POST office/:roleKey/delegate`, `GET/POST office/team-chat`, `POST office/meeting`.
   Model calls go through `chat()` with the employee's instructions, the role's files (capped at
   ~40 KB, cut files reported) and a `CallContext` of `origin: 'org'`.
+- **Scale:** the UI shows one floor per department with a selector and search, starting on 2D above
+  the configurable seat threshold (`officeTwoDThreshold` / `DEVCONTINUITY_OFFICE_2D_THRESHOLD`).
+  Notifications (Slack, Teams, email) are queued in `OutboundNotification` and delivered by the
+  worker with retries; webhook URLs live encrypted in the vault.
 - **Idea to delivery:** meeting room or delegate → `createOrder` + `planOrder` → the CEO's plan is
   a `plan_approval` decision → after approval the engine creates one work item per role → outputs
   wait in **Waiting for you**. Nothing merges or is sent without the owner.
