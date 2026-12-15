@@ -11,6 +11,9 @@ let cached: string | undefined;
 /** Same token file as src/server/config.ts apiToken(); kept self-contained so the proxy bundle stays small. */
 function apiToken(): string {
   if (cached) return cached;
+  // Server mode: the token comes from the environment (AWS Secrets Manager), shared by every web copy.
+  const fromEnv = process.env.DEVCONTINUITY_API_TOKEN?.trim();
+  if (fromEnv) return (cached = fromEnv);
   const dir = process.env.DEVCONTINUITY_DATA_DIR?.trim() || (process.env.DEVCONTINUITY_PACKAGED === '1' ? path.join(os.homedir(), '.devcontinuity') : path.join(process.cwd(), 'data'));
   const file = path.join(dir, '.api-token');
   try {
@@ -73,8 +76,88 @@ async function verifyAccess(req: NextRequest): Promise<boolean> {
   }
 }
 
+// ---- AWS Application Load Balancer OIDC verification for server mode ----
+const albKeys = new Map<string, crypto.KeyObject>();
+
+/**
+ * Verifies the x-amzn-oidc-data header the ALB adds after the company's single sign-on (ES256,
+ * signed by the configured load balancer, not expired). Returns the user's claims, or null.
+ */
+export async function verifyAlbOidc(header: string | null, albArn: string, fetchKey: (url: string) => Promise<string> = defaultFetchKey): Promise<Record<string, unknown> | null> {
+  const [h, p, s] = (header ?? '').split('.');
+  if (!h || !p || !s) return null;
+  try {
+    const head = JSON.parse(Buffer.from(h, 'base64url').toString()) as { alg?: string; kid?: string; signer?: string; exp?: number };
+    if (head.alg !== 'ES256' || head.signer !== albArn || !head.kid || !/^[a-zA-Z0-9-]{1,128}$/.test(head.kid)) return null;
+    const region = albArn.split(':')[3];
+    if (!region || !/^[a-z0-9-]+$/.test(region)) return null;
+    let key = albKeys.get(head.kid);
+    if (!key) {
+      key = crypto.createPublicKey(await fetchKey(`https://public-keys.auth.elb.${region}.amazonaws.com/${head.kid}`));
+      albKeys.set(head.kid, key);
+    }
+    // ALB tokens may carry base64 padding; Buffer's base64url decoder accepts it.
+    const ok = crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'));
+    const claims = JSON.parse(Buffer.from(p, 'base64url').toString()) as Record<string, unknown> & { exp?: number };
+    const exp = head.exp ?? claims.exp;
+    return ok && typeof exp === 'number' && exp * 1000 > Date.now() ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+async function defaultFetchKey(url: string): Promise<string> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error('Cannot load the load balancer key.');
+  return res.text();
+}
+
+/**
+ * Server mode (DEVCONTINUITY_MODE=server):
+ * - Only the host names in DEVCONTINUITY_PUBLIC_HOST are served (localhost only if listed there).
+ * - /api/health is open for the load balancer's health checks.
+ * - Browsers are signed in by the ALB (OIDC with the company's identity provider) when
+ *   DEVCONTINUITY_ALB_ARN is set; API clients send "Authorization: Bearer <DEVCONTINUITY_API_TOKEN>".
+ * - Without DEVCONTINUITY_ALB_ARN (docker compose on a laptop) a listed localhost gets the token cookie,
+ *   as in personal mode. Per-user sign-in replaces this in a later phase.
+ */
+async function serverProxy(req: NextRequest, host: string, hostname: string): Promise<NextResponse> {
+  const path = req.nextUrl.pathname;
+  if (path === '/api/health') return NextResponse.next();
+  const allowed = (process.env.DEVCONTINUITY_PUBLIC_HOST ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  if (!allowed.includes(hostname)) return new NextResponse('Unknown host name. Set DEVCONTINUITY_PUBLIC_HOST.', { status: 403 });
+  const token = apiToken();
+  const albArn = process.env.DEVCONTINUITY_ALB_ARN?.trim();
+  const signedIn = albArn ? !!(await verifyAlbOidc(req.headers.get('x-amzn-oidc-data'), albArn)) : false;
+  const localDev = !albArn && LOCAL_HOSTS.has(hostname);
+  const headers = new Headers(req.headers);
+  headers.delete('x-dc-remote');
+  if (path.startsWith('/api/')) {
+    const origin = req.headers.get('origin');
+    if (origin) {
+      let ok = false;
+      try {
+        ok = new URL(origin).host.toLowerCase() === host;
+      } catch {
+        ok = false;
+      }
+      if (!ok) return NextResponse.json({ error: 'Cross-origin request rejected.' }, { status: 403 });
+    }
+    const auth = req.headers.get('authorization');
+    const bearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
+    if (!signedIn && !same(bearer, token) && !(localDev && same(req.cookies.get(COOKIE)?.value, token))) return NextResponse.json({ error: 'Unauthorized. Sign in, or send the API token.' }, { status: 401 });
+    return NextResponse.next({ request: { headers } });
+  }
+  if (signedIn) return NextResponse.next({ request: { headers } });
+  if (!localDev) return new NextResponse('Sign-in required. Open DevContinuity through the company load balancer.', { status: 401 });
+  const res = NextResponse.next({ request: { headers } });
+  if (!same(req.cookies.get(COOKIE)?.value, token)) res.cookies.set(COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/', secure: false });
+  return res;
+}
+
 export async function proxy(req: NextRequest) {
   const host = (req.headers.get('host') ?? '').toLowerCase();
+  if (process.env.DEVCONTINUITY_MODE?.trim() === 'server') return serverProxy(req, host, host.replace(/:\d+$/, ''));
   const hostname = host.replace(/:\d+$/, '');
   const local = LOCAL_HOSTS.has(hostname);
   // The read-only public demo (DEVCONTINUITY_DEMO=1) is served on any host name; the API route refuses every write.

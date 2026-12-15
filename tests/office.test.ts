@@ -111,23 +111,30 @@ describe('office context cap', () => {
 
 describe('office files on disk', () => {
   it('writes, lists, reads and deletes inside the employee folder only', async () => {
-    const { saveOfficeFile, listOfficeFiles, readOfficeFile, deleteOfficeFile, officeDir } = await import('@/modules/org/office-api');
-    saveOfficeFile('accountant', 'budget.md', '# Budget\n\nNumbers.');
-    const listed = listOfficeFiles('accountant');
+    const { saveOfficeFile, listOfficeFiles, readOfficeFile, deleteOfficeFile } = await import('@/modules/org/office-api');
+    const { dataDir } = await import('@/server/config');
+    await saveOfficeFile('accountant', 'budget.md', '# Budget\n\nNumbers.');
+    const listed = await listOfficeFiles('accountant');
     expect(listed.map((f) => f.name)).toContain('budget.md');
-    expect(readOfficeFile('accountant', 'budget.md').content).toContain('# Budget');
-    const dir = officeDir('accountant');
-    expect(dir.endsWith(path.join('office', 'accountant'))).toBe(true);
-    expect(fs.existsSync(path.join(dir, 'budget.md'))).toBe(true);
-    deleteOfficeFile('accountant', 'budget.md');
-    expect(listOfficeFiles('accountant').map((f) => f.name)).not.toContain('budget.md');
-    expect(() => saveOfficeFile('accountant', '../escape.md', 'x')).toThrow(/Invalid file name/);
-    expect(() => readOfficeFile('accountant', 'missing.md')).toThrow(/File not found/);
+    expect((await readOfficeFile('accountant', 'budget.md')).content).toContain('# Budget');
+    expect(fs.existsSync(path.join(dataDir(), 'office', 'accountant', 'budget.md'))).toBe(true);
+    await deleteOfficeFile('accountant', 'budget.md');
+    expect((await listOfficeFiles('accountant')).map((f) => f.name)).not.toContain('budget.md');
+    await expect(saveOfficeFile('accountant', '../escape.md', 'x')).rejects.toThrow(/Invalid file name/);
+    await expect(readOfficeFile('accountant', 'missing.md')).rejects.toThrow(/File not found/);
+    await expect(deleteOfficeFile('accountant', 'missing.md')).rejects.toThrow(/File not found/);
   });
 
   it('enforces the 1 MB limit', async () => {
     const { saveOfficeFile, OFFICE_MAX_FILE_BYTES } = await import('@/modules/org/office-api');
-    expect(() => saveOfficeFile('accountant', 'big.md', 'x'.repeat(OFFICE_MAX_FILE_BYTES + 1))).toThrow(/1 MB/);
+    await expect(saveOfficeFile('accountant', 'big.md', 'x'.repeat(OFFICE_MAX_FILE_BYTES + 1))).rejects.toThrow(/1 MB/);
+  });
+
+  it('storage refuses keys that leave the data folder', async () => {
+    const { readText, writeText } = await import('@/server/storage');
+    await expect(writeText('office/../../escape.md', 'x')).rejects.toThrow(/Invalid storage key/);
+    await expect(readText('/etc/passwd')).rejects.toThrow(/Invalid storage key/);
+    await expect(readText('office\\..\\x')).rejects.toThrow(/Invalid storage key/);
   });
 });
 

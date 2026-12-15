@@ -1,0 +1,58 @@
+# Server mode on one machine, for trying it out and for testing: web + worker + Postgres.
+#
+#   docker compose up --build        then open http://localhost:3210
+#
+# Not for production: the database password and API token below are placeholders, and there is no
+# single sign-on (localhost is served with the API-token cookie, as in personal mode). On AWS use
+# infra/aws (docs/DEPLOY-AWS.md). Files are kept in the "data" volume; set DEVCONTINUITY_S3_BUCKET
+# (plus AWS credentials) to keep office files in S3 instead.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile.server
+  image: devcontinuity-server
+  environment:
+    DATABASE_URL: postgresql://devcontinuity:devcontinuity@db:5432/devcontinuity
+    DEVCONTINUITY_PUBLIC_HOST: localhost
+    # Placeholder: any 64 hex characters. API clients send "Authorization: Bearer <token>".
+    DEVCONTINUITY_API_TOKEN: 0000000000000000000000000000000000000000000000000000000000000000
+    # Placeholder: 32 random bytes, base64 (openssl rand -base64 32). Encrypts the AI keys stored in the database.
+    DEVCONTINUITY_VAULT_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  volumes:
+    - data:/data
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: devcontinuity
+      POSTGRES_PASSWORD: devcontinuity
+      POSTGRES_DB: devcontinuity
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devcontinuity"]
+      interval: 5s
+      retries: 20
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:3210:3210"
+
+  worker:
+    <<: *app
+    command: ["node", "node_modules/tsx/dist/cli.mjs", "scripts/orchestrator.ts"]
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  data:
+  pgdata:

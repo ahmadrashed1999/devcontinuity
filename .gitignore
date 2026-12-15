@@ -54,3 +54,9 @@ next-env.d.ts
 
 # Generated demo workspace (npm run demo)
 /demo/
+
+# terraform (infra/aws)
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars

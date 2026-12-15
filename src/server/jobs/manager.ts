@@ -35,6 +35,8 @@ function state() {
   return g.__dcJobs;
 }
 
+export const JOB_HEARTBEAT_MS = 60_000;
+
 const snapshot = (j: Live): JobSnapshot => ({ id: j.id, type: j.type, status: j.status, progress: j.progress, total: j.total, message: j.message, log: j.log.slice(-200), result: j.result, error: j.error });
 
 async function persist(j: Live, final = false) {
@@ -66,7 +68,8 @@ export async function startJob(type: string, run: (h: JobHandle) => Promise<unkn
   await ensureDb();
   const { emitter, live } = state();
   if (opts.exclusive) {
-    const running = [...live.values()].find((j) => j.type === type && j.status === 'running');
+    // Checked in the database so it also holds across several web server copies (server mode).
+    const running = [...live.values()].find((j) => j.type === type && j.status === 'running') ?? (await prisma().job.findFirst({ where: { type, status: 'running' }, select: { id: true } }));
     if (running) throw Object.assign(new Error(`A "${type}" job is already running.`), { status: 409, jobId: running.id });
   }
   const row = await prisma().job.create({ data: { type, status: 'running', startedAt: new Date(), message: 'Starting…' } });
@@ -90,6 +93,9 @@ export async function startJob(type: string, run: (h: JobHandle) => Promise<unkn
     isCancelled: () => job.cancelRequested,
   };
 
+  // Keeps Job.updatedAt fresh while a long step reports no progress (server mode recovers jobs silent for 5 minutes).
+  const heartbeat = setInterval(() => void persist(job), JOB_HEARTBEAT_MS);
+  heartbeat.unref?.();
   void (async () => {
     try {
       job.result = await run(handle);
@@ -99,6 +105,7 @@ export async function startJob(type: string, run: (h: JobHandle) => Promise<unkn
       job.error = (e as Error).message;
       job.log.push(`ERROR ${job.error}`);
     }
+    clearInterval(heartbeat);
     await persist(job, true);
     emit();
     setTimeout(() => live.delete(job.id), 10 * 60 * 1000).unref?.();

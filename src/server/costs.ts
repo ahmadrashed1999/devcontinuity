@@ -1,4 +1,5 @@
 import { getBudget, monthStart, spentThisMonth } from './ai/gateway';
+import { serverMode } from './config';
 import { parseJson, prisma } from './db';
 
 /** Spending and usage-limit overview across DevContinuity's own AI calls and the agents' own transcripts. */
@@ -9,7 +10,9 @@ export async function costOverview() {
     db.usageRecord.groupBy({ by: ['model', 'providerKind'], where: { at: { gte: since } }, _sum: { costUsd: true, inputTokens: true, outputTokens: true }, _count: true }),
     db.usageRecord.groupBy({ by: ['job'], where: { at: { gte: since } }, _sum: { costUsd: true }, _count: true }),
     db.usageRecord.groupBy({ by: ['departmentId'], where: { at: { gte: monthStart() } }, _sum: { costUsd: true } }),
-    db.$queryRawUnsafe<{ day: string; cost: number | null }[]>("SELECT strftime('%Y-%m-%d', at/1000, 'unixepoch', 'localtime') AS day, sum(costUsd) AS cost FROM UsageRecord WHERE at >= ? GROUP BY day ORDER BY day", since.getTime()),
+    serverMode()
+      ? db.$queryRawUnsafe<{ day: string; cost: number | null }[]>(`SELECT to_char("at", 'YYYY-MM-DD') AS day, sum("costUsd") AS cost FROM "UsageRecord" WHERE "at" >= $1 GROUP BY day ORDER BY day`, since)
+      : db.$queryRawUnsafe<{ day: string; cost: number | null }[]>("SELECT strftime('%Y-%m-%d', at/1000, 'unixepoch', 'localtime') AS day, sum(costUsd) AS cost FROM UsageRecord WHERE at >= ? GROUP BY day ORDER BY day", since.getTime()),
     getBudget(),
     spentThisMonth(),
     db.usageRecord.count({ where: { at: { gte: monthStart() }, costUsd: null } }),

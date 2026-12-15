@@ -1,0 +1,120 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * Server mode against a real Postgres. Skipped unless DEVCONTINUITY_TEST_PG_URL points at a Postgres
+ * server; the test creates its own uniquely named database there and drops it afterwards.
+ * Run it with `npm run test:postgres`, which also switches the Prisma client.
+ */
+const adminUrl = process.env.DEVCONTINUITY_TEST_PG_URL;
+const testDb = `dc_test_${process.pid}_${Date.now()}`;
+const url = adminUrl ? Object.assign(new URL(adminUrl), { pathname: `/${testDb}` }).toString() : undefined;
+
+async function admin(sql: string) {
+  const { PrismaClient } = await import('@prisma/client');
+  const c = new PrismaClient({ datasources: { db: { url: adminUrl } } });
+  try {
+    await c.$executeRawUnsafe(sql);
+  } finally {
+    await c.$disconnect();
+  }
+}
+
+describe.skipIf(!adminUrl)('server mode on Postgres', () => {
+  beforeAll(async () => {
+    process.env.DEVCONTINUITY_MODE = 'server';
+    process.env.DATABASE_URL = url;
+    await admin(`CREATE DATABASE "${testDb}"`);
+    const prismaCli = path.join('node_modules', 'prisma', 'build', 'index.js');
+    execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy', '--schema', 'prisma/postgres/schema.prisma'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
+    const { ensureDb, prisma } = await import('@/server/db');
+    await ensureDb();
+    const db = prisma();
+    const project = await db.project.create({ data: { name: 'Billing', slug: 'billing', rootPath: '/srv/billing', pathKey: '/srv/billing' } });
+    const s = await db.session.create({ data: { agent: 'claude-code', externalId: 'ext-1', projectId: project.id, title: 'Fix the Invoice Totals', sourcePath: '/x', sourceKey: 'k1' } });
+    await db.event.createMany({
+      data: [
+        { sessionId: s.id, seq: 1, kind: 'user_message', text: 'Please fix the rounding bug in invoice totals' },
+        { sessionId: s.id, seq: 2, kind: 'assistant_message', text: 'Rounding now uses banker rounding for invoices.' },
+        { sessionId: s.id, seq: 3, kind: 'user_message', text: 'أضف ملخص الفاتورة باللغة العربية' },
+        { sessionId: s.id, seq: 4, kind: 'file_op', text: 'invoice rounding (not a searchable kind)' },
+      ],
+    });
+    await db.usageRecord.create({ data: { providerKind: 'anthropic', model: 'm', job: 'plan', costUsd: 0.25 } });
+  }, 180_000);
+
+  afterAll(async () => {
+    const { disconnectDb } = await import('@/server/db');
+    await disconnectDb();
+    await admin(`DROP DATABASE IF EXISTS "${testDb}"`);
+  });
+
+  it('finds events with Postgres full-text search, prefix matching and snippets', async () => {
+    const { searchEvents } = await import('@/server/search');
+    const r = await searchEvents('invoic round');
+    expect(r.total).toBe(2);
+    expect(r.hits.map((h) => h.seq).sort()).toEqual([1, 2]);
+    expect(r.hits[0].snippet).toMatch(/\[\[\w+\]\]/);
+    expect(r.hits[0].projectName).toBe('Billing');
+    expect((await searchEvents('الفاتورة')).total).toBe(1);
+    expect((await searchEvents('rounding', { agent: 'codex' })).total).toBe(0);
+    expect((await searchEvents("x' ); drop table \"Event\"; --")).total).toBe(0);
+  });
+
+  it('uses the GIN index for the search condition', async () => {
+    const { prisma } = await import('@/server/db');
+    const { FTS_KINDS_SQL } = await import('@/server/db');
+    // On a 4-row table the planner prefers any index; remove the competing one in this throwaway database.
+    await prisma().$executeRawUnsafe('DROP INDEX "Event_sessionId_kind_idx"');
+    await prisma().$executeRawUnsafe('SET enable_seqscan = off');
+    const plan = await prisma().$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(`EXPLAIN SELECT 1 FROM "Event" e WHERE to_tsvector('simple', e."text") @@ to_tsquery('simple', 'invoice:*') AND e."text" IS NOT NULL AND e."kind" IN (${FTS_KINDS_SQL})`);
+    expect(plan.map((p) => p['QUERY PLAN']).join('\n')).toContain('Event_fts_idx');
+  });
+
+  it('matches names case-insensitively like SQLite did', async () => {
+    const { globalSearch } = await import('@/server/search');
+    const r = await globalSearch('invoice totals');
+    expect(r.sessions.map((s) => s.title)).toEqual(['Fix the Invoice Totals']);
+    expect((await globalSearch('BILLING')).projects).toHaveLength(1);
+  });
+
+  it('groups spending by day', async () => {
+    const { costOverview } = await import('@/server/costs');
+    const c = await costOverview();
+    expect(c.byDay).toHaveLength(1);
+    expect(c.byDay[0].costUsd).toBeCloseTo(0.25);
+    expect(c.byDay[0].day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('lets only one process hold a lease lock', async () => {
+    const { isLocked, withLock } = await import('@/server/lock');
+    const slow = () => new Promise((r) => setTimeout(() => r('done'), 300));
+    const results = await Promise.all([withLock('pg-test', 10_000, slow), withLock('pg-test', 10_000, slow)]);
+    // Both calls share this process's owner id, so prove exclusivity with a foreign holder instead.
+    expect(results.every((r) => r === 'done')).toBe(true);
+    const { prisma } = await import('@/server/db');
+    await prisma().setting.create({ data: { key: 'lock:held', value: JSON.stringify({ owner: 'other-worker', until: Date.now() + 60_000 }) } });
+    expect(isLocked(await withLock('held', 10_000, slow))).toBe(true);
+  });
+
+  it('gives a work item to exactly one of many concurrent workers', async () => {
+    const { prisma } = await import('@/server/db');
+    const { claimWorkItem } = await import('@/modules/org/server/engine');
+    const item = await prisma().workItem.create({ data: { title: 'Race', status: 'queued' } });
+    const wins = await Promise.all(Array.from({ length: 8 }, (_, i) => claimWorkItem(item.id, `w${i}`)));
+    expect(wins.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('fails only jobs whose process stopped sending heartbeats', async () => {
+    const { prisma, disconnectDb, ensureDb } = await import('@/server/db');
+    const fresh = await prisma().job.create({ data: { type: 'import', status: 'running' } });
+    const dead = await prisma().job.create({ data: { type: 'import', status: 'running' } });
+    // Through Prisma, which stores UTC; raw SQL with now() would follow the server's TimeZone setting.
+    await prisma().job.update({ where: { id: dead.id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+    await disconnectDb();
+    await ensureDb();
+    expect((await prisma().job.findUniqueOrThrow({ where: { id: fresh.id } })).status).toBe('running');
+    expect((await prisma().job.findUniqueOrThrow({ where: { id: dead.id } })).status).toBe('failed');
+  });
+});

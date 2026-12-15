@@ -1,6 +1,8 @@
 # Using DevContinuity
 
 This guide takes you from a fresh install to a working, cross-agent log in about ten minutes.
+It covers personal mode on your own machine. To run DevContinuity as a shared company server,
+see [DEPLOY-AWS.md](DEPLOY-AWS.md).
 
 ## 1. Install and start
 
