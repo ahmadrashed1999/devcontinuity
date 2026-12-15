@@ -8,6 +8,21 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Server mode for companies** (`DEVCONTINUITY_MODE=server`), next to the unchanged personal mode:
+  Postgres instead of SQLite (`prisma/postgres/schema.prisma` is generated from
+  `prisma/schema.prisma` by `scripts/postgres-schema.mjs`; migrations in `prisma/postgres/migrations`;
+  full-text search with a GIN `tsvector` index), office files in S3 (`DEVCONTINUITY_S3_BUCKET`),
+  any number of web and worker copies (work items, planning orders and schedules are leased to one
+  worker; stalled leases are requeued), single sign-on through the AWS load balancer (OIDC) plus a
+  bearer token for API clients, and `GET /api/health`. See [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+- `Dockerfile.server` (one image for web and worker, non-root), `docker-compose.yml` (web, worker,
+  Postgres) and Terraform for AWS in `infra/aws` (ECS Fargate, RDS Postgres, S3, EFS, ALB with
+  ACM and OIDC, Secrets Manager, CloudWatch).
+- `npm run test:postgres` runs the server-mode tests against a real Postgres
+  (`DEVCONTINUITY_TEST_PG_URL`).
+- Migration `20261215120000_worker_claims`: `WorkItem` and `Order` get `claimedBy`/`claimedUntil`,
+  `Job` gets `updatedAt` (refreshed every minute while a job runs).
+
 - **Virtual Office** (`/office`, part of the optional AI organization module): a 2D top-down office
   (switchable to 3D, loaded on demand) where every desk is an AI employee — Office Manager,
   Accountant, Lead Generation, Content Writer, Designer, Video Editor, Ads Manager and File

@@ -259,6 +259,7 @@ Everything works without configuration. Optional settings go in `.env.local` (se
 | --- | --- |
 | `DEVCONTINUITY_DATA_DIR` | Where the database, safe copies, live captures and backups live (default `~/.devcontinuity` for npm installs, `./data` in a checkout) |
 | `PORT` | Web UI port (default 3210; or `devcontinuity --port 4000`) |
+| `DEVCONTINUITY_MODE=server` | Company server mode (Postgres, S3, single sign-on). See [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md) |
 | `DEVCONTINUITY_DEMO=1` | Read-only public demo mode: every write is refused and a Demo ribbon is shown. See [docs/DEMO.md](docs/DEMO.md) |
 | `ANTHROPIC_API_KEY` | Optional AI features (summaries, *Ask my projects*). Other providers (OpenAI, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio) are added in **Settings** |
 | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `CONTINUE_GLOBAL_DIR` | Non-default agent locations. More folders can be added in **Settings → Agents** |
@@ -275,6 +276,13 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 ## Optional: AI organization (experimental)
 
 An experimental module where a "CEO" agent plans your requests and AI workers carry them out in sandbox Git worktrees, with your approval at every step. It is off by default; turn it on in **Settings → Features**. It lives in its own module ([src/modules/org](src/modules/org/README.md)); while it is off its pages and API answer 404, and its data is kept.
+
+## Company server (AWS)
+
+Companies can run DevContinuity as a shared server in their own AWS account: Postgres, S3, any
+number of web and worker copies, and single sign-on with Microsoft Entra ID, Okta or Google
+Workspace at the load balancer. Personal mode stays exactly as it is. See
+[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
 
 ## Hosted demo
 
