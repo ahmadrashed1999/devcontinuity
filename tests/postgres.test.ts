@@ -227,4 +227,48 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
       else process.env.DEVCONTINUITY_VAULT_KEY = prevKey;
     }
   });
+
+  it('configures setup, templates, CSV people import, policies and YAML configuration on Postgres', async () => {
+    const { stringify, parse } = await import('yaml');
+    const { updateSetup, getSetupState } = await import('@/server/setup');
+    const { importPeopleCsv } = await import('@/server/auth/people-csv');
+    const { applyOrgTemplate } = await import('@/modules/org/server/templates');
+    const { setCompanyPolicies, getCompanyPolicies } = await import('@/modules/org/server/policies');
+    const { exportOrgConfig, previewOrgConfig, applyOrgConfig } = await import('@/modules/org/server/config-file');
+    const { getSetting, prisma } = await import('@/server/db');
+    const tag = `pg-p6-${Date.now().toString(36)}`;
+    expect((await updateSetup({ companyName: 'PG Company' })).companyName).toBe('PG Company');
+    expect((await getSetupState()).companyName).toBe('PG Company');
+
+    const template = await applyOrgTemplate('e-commerce');
+    expect(template.rolesCreated).toBeGreaterThan(0);
+    const templateDept = await prisma().department.findUniqueOrThrow({ where: { key: 'ecom_operations' } });
+
+    const csv = `name,email,department,title,manager\nPG Person ${tag},${tag}@example.com,${templateDept.key},Store Coordinator,`;
+    const imported = await importPeopleCsv({ csv, dryRun: false });
+    expect(imported.ok).toBe(true);
+    expect(imported.createdUsers).toBe(1);
+    expect(imported.createdRoles).toBe(1);
+    expect(imported.updatedRoles).toBe(0);
+    const person = await prisma().user.findUniqueOrThrow({ where: { email: `${tag}@example.com` }, include: { memberships: { include: { department: { select: { key: true } } } } } });
+    expect(person.memberships.some((m) => m.department?.key === templateDept.key && m.level === 'member')).toBe(true);
+
+    const policies = await setCompanyPolicies({ allowedExecutors: ['api'], autonomyLimit: 'L1', departmentKillSwitches: { [templateDept.key]: true } });
+    expect(policies.policies.autonomyLimit).toBe('L1');
+    expect((await getCompanyPolicies()).departmentKillSwitches[templateDept.key]).toBe(true);
+
+    const exported = await exportOrgConfig();
+    expect(exported.yaml).toContain('version: 1');
+    const doc = parse(exported.yaml) as { company: { name: string; aiBudget: { monthlyCapUsd: number }; policies: { departmentKillSwitches: Record<string, boolean> } } };
+    doc.company.name = 'PG Config Company';
+    doc.company.aiBudget.monthlyCapUsd = 88;
+    doc.company.policies.departmentKillSwitches = {};
+    const text = stringify(doc, { lineWidth: 120 });
+    const preview = await previewOrgConfig(text);
+    expect(preview.changes.some((c) => c.entity === 'company' && c.action === 'update')).toBe(true);
+    await expect(applyOrgConfig(text, preview.hash)).resolves.toMatchObject({ hash: preview.hash });
+    expect(await getSetting('companyName', '')).toBe('PG Config Company');
+    const after = await previewOrgConfig(text);
+    expect(after.changes).toEqual([]);
+  });
 });
