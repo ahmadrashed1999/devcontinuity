@@ -4,7 +4,8 @@
 
 **Design artifacts (private to the owner):**
 - Design System: <https://claude.ai/artifact/Bv4xej6nzrpnKvv4EZKR9e>
-- Key screens: see the hand-over note / report (Phase 2c canvas)
+- Key screens (Phase 2c canvas, 29 artboards on 9 pages): <https://claude.ai/artifact/8GRr6pNVHj22ZWy4WTc5e9>
+- This audit as a page: <https://claude.ai/artifact/MmDNBfyPt4Yj1J8JkDYBVe>
 
 ## How this was checked
 
@@ -218,4 +219,4 @@ grep -rEo '\[[0-9.]+(px|rem)\]' src --include=*.tsx | cut -d: -f1 | sort | uniq 
 
 ## 9. Screens designed in 2c
 
-Sign-in + setup wizard · Home (individual, manager) · Inbox · Virtual Office (2D, 3D, employee panel, chat, meeting room) · Org chart · Role editor + catalog · Agents admin · Sessions list + detail · Admin (people, departments & budgets, providers, audit log, privacy). Each in desktop and mobile, English plus an Arabic variant, dark and light. Links are in the hand-over report.
+Sign-in + setup wizard · Home (individual, manager) · Inbox · Virtual Office (2D, 3D, employee panel, chat, meeting room) · Org chart · Role editor + catalog · Agents admin · Sessions list + detail · Admin (people, departments & budgets, providers, audit log, privacy). Each has desktop and phone versions, with English plus Arabic variants (Home desktop and phone, Inbox phone) and dark plus light versions spread across the screens. Every artboard has a dark/light switch under Tweaks. Canvas: <https://claude.ai/artifact/8GRr6pNVHj22ZWy4WTc5e9>
