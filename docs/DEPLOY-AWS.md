@@ -133,7 +133,11 @@ People** by company admins. Privacy controls (full transcripts or summaries only
 **Settings → Connector**. Slack, Microsoft Teams and email notifications are configured in
 **Settings → Notifications**; webhook URLs are stored encrypted in the vault and each person can
 set their own preferences. Humans and agents share Virtual Office seats, the `/inbox` page and
-chat threads (see `docs/USAGE.md`). The Terraform does not set the optional sign-in variables yet; add them
+chat threads (see `docs/USAGE.md`). Company admins can open **Setup** (`/setup`) to run the setup
+wizard, apply an organization template, add ready-made roles from the catalog, import people from
+CSV, manage the organization as a YAML file (schema-validated, dry-run diff before applying) and
+set company policies: allowed agent executors, maximum autonomy, department budgets and
+per-department kill switches. The Terraform does not set the optional sign-in variables yet; add them
 to the app secret if you use app-level OIDC, magic links or auto-join domains.
 
 ## Connecting employee machines (company connector)
