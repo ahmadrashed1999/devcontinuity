@@ -117,10 +117,61 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DEVCONTINUITY_S3_BUCKET` | no | Keep office files in this bucket (credentials from the AWS default chain, for example the ECS task role). Without it they stay in the data folder |
 | `DEVCONTINUITY_S3_PREFIX` | no | Key prefix inside the bucket |
 | `DEVCONTINUITY_DATA_DIR` | no | Data folder; `/data` in the image (EFS on AWS) |
+| `DEVCONTINUITY_RUNNER_CLUSTER` | on AWS | ECS cluster name for isolated CLI agent runs |
+| `DEVCONTINUITY_RUNNER_TASK_DEFINITION` | on AWS | Runner task definition ARN started by the app |
+| `DEVCONTINUITY_RUNNER_SUBNETS` | on AWS | Comma-separated private subnets for runner tasks |
+| `DEVCONTINUITY_RUNNER_SECURITY_GROUPS` | on AWS | Runner security group (no inbound, HTTPS egress only) |
+| `DEVCONTINUITY_RUNNER_CONTAINER` | no | Container name in the runner task (`runner`) |
+| `DEVCONTINUITY_RUNNER_REPO_URL` | no | Company repository cloned fresh into each code run |
+| `DEVCONTINUITY_RUNNER_REPO_REF` | no | Optional branch/tag for the clone |
+| `DEVCONTINUITY_PUBLIC_URL` | no | Public base URL used in sign-in emails, OIDC redirects and runner callbacks |
 
 Personal API tokens are created in **Settings → API tokens**; people are managed in **Settings →
-People** by company admins. The Terraform does not set the optional sign-in variables yet; add
-them to the app secret if you use app-level OIDC, magic links or auto-join domains.
+People** by company admins. Privacy controls (full transcripts or summaries only) are in
+**Settings → Connector**. The Terraform does not set the optional sign-in variables yet; add them
+to the app secret if you use app-level OIDC, magic links or auto-join domains.
+
+## Connecting employee machines (company connector)
+
+On each employee machine, create a personal API token of kind **Connector** in
+**Settings → API tokens**, then run:
+
+```sh
+devcontinuity connect --server https://ai.example.com --token <connector-token>
+# optional: --summaries (keep only summaries), --private "**/private/**,/home/me/secret/**"
+```
+
+The connector settings live in `data/connector.json` with owner-only permissions (0600). Hooks
+(`scripts/hook.mjs`), MCP log calls and OpenTelemetry exporters then send to the company server
+with `Authorization: Bearer <token>` instead of localhost. The connector applies the company/user
+capture policy on the machine (private project patterns never leave the machine, secrets are
+redacted before sending and again on the server, summaries-only strips transcripts). The server
+refuses uploads that violate a summaries-only policy. Every ingested session and event is stored in
+Postgres attributed to the token's user and is searchable in DevContinuity. `devcontinuity
+disconnect --server` removes the connector settings and points OTLP exporters back to localhost.
+
+Agents can also use the **remote MCP endpoint** at `https://ai.example.com/api/mcp` (streamable
+HTTP) with the same personal API token as `Authorization: Bearer <token>`. It exposes the shared
+tools: search company history/knowledge, read sessions and handoffs, list tasks, pick up a queued
+task, post a result, and log summaries. Permissions follow the token user's memberships (for
+example picking up unassigned tasks needs Member access in that department).
+
+## Server-side agent runs
+
+In server mode, CLI executors (Claude Code, Codex, OpenCode and custom agents configured in the
+Office → Agents screen) no longer run on the web/worker container. Each task starts an isolated
+Fargate task (`<name>-runner`) with no inbound network access and HTTPS-only egress, clones the
+company repository fresh (`company_repo_url`), and runs the CLI agent there. The worker creates a
+run-scoped token that expires when the run ends; the container fetches its prompt with it and posts
+the result, diff and log back through `POST /api/runs/:id/report`. Budgets (global and per
+department) are checked before a task starts, and the kill switch stops running tasks.
+
+The CLI tools themselves must exist in the image used by the runner task: extend `Dockerfile.server`
+with the CLIs you use (or use a custom command installed in your image). After the first
+`terraform apply`, fill the AI provider keys and git token in the runner secret
+(`terraform output runner_secret_arn`). The runner image has no AWS permissions of its own; API keys
+arrive as environment variables from Secrets Manager and the git token is passed to git through
+environment configuration, never on the command line.
 
 AI provider keys are entered in **Settings → AI providers** as in personal mode. They are stored encrypted in Postgres with the vault key.
 
@@ -146,5 +197,5 @@ Two web copies and one worker at 1 vCPU / 2 GB, a Multi-AZ `db.t4g.medium` and t
 
 - The Terraform does not yet set the optional people/sign-in variables (admin emails, allowed domains, app-level OIDC, SMTP); add them to the app secret when you need them.
 - Live progress of a long job (for example an import) streams from the copy that runs it; the load balancer keeps each browser on one copy (sticky sessions), and a page reload shows the stored progress if the copy changes.
-- Importing agent data from the server's own disk does not apply in server mode; employee machines send their data with the company connector (coming in a later release).
+- The runner image must contain the CLI agents you configure, and the runner secret keys must be filled in after the first apply. Server-side runs post results/diffs back for review; merging a code branch in server mode still requires a repository checkout on the server.
 - Encryption uses AWS-managed keys. Customer-managed KMS keys, retention rules and per-department cost dashboards are planned.

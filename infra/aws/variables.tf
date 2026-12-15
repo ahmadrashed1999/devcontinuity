@@ -127,3 +127,26 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+# ---- Server-side CLI agent runs (isolated Fargate task per run) ----
+variable "company_repo_url" {
+  description = "HTTPS URL of the company repository cloned fresh into each isolated agent run (leave empty to use document tasks only)."
+  type        = string
+  default     = ""
+}
+
+variable "company_repo_ref" {
+  description = "Optional branch or tag to clone for isolated agent runs."
+  type        = string
+  default     = ""
+}
+
+variable "runner_cpu" {
+  type    = number
+  default = 1024
+}
+
+variable "runner_memory" {
+  type    = number
+  default = 2048
+}
