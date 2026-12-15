@@ -28,9 +28,21 @@ export interface OidcState {
   iat: number;
 }
 
-function safeNext(next: unknown): string {
+/** A same-site path only: rejects //host, /\\host (browsers read "\\" as "/") and control characters. */
+export function safeNext(next: unknown): string {
   const v = typeof next === 'string' ? next : '';
-  return v.startsWith('/') && !v.startsWith('//') && v.length <= 500 ? v : '/';
+  return /^\/(?![\/\\])[^\\\x00-\x1f]*$/.test(v) && v.length <= 500 ? v : '/';
+}
+
+/**
+ * Only verified emails sign people in, or anyone who can set an unverified email at the identity
+ * provider could take over that account. Providers that never send email_verified (Entra ID) need
+ * DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1, set only for a single-tenant issuer whose emails admins control.
+ */
+export function emailClaimTrusted(verified: unknown, env: Record<string, string | undefined> = process.env): boolean {
+  if (verified === true || verified === 'true') return true;
+  if (verified === undefined || verified === null) return env.DEVCONTINUITY_OIDC_EMAIL_TRUSTED === '1';
+  return false;
 }
 
 function stateKey(key?: Buffer): Buffer {
@@ -120,6 +132,7 @@ export async function finishOidcLogin(currentUrl: URL, stateCookie: string | und
   const claims = tokens.claims();
   const email = typeof claims?.email === 'string' ? claims.email : undefined;
   if (!email) throw new Error('The identity provider did not return an email address.');
+  if (!emailClaimTrusted(claims?.email_verified)) throw new Error('The identity provider did not confirm this email address (email_verified). Ask an admin to check the sign-in settings.');
   const name = typeof claims?.name === 'string' ? claims.name : undefined;
   return { email, name, next: state.next };
 }

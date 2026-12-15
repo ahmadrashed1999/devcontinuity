@@ -350,11 +350,14 @@ model ChatThread {
   projectId String?
   /// Virtual Office: the employee this thread belongs to ('team' = team chat, 'meeting' = meeting room).
   roleKey   String?
+  /// Server mode: the person who started an Ask thread (private to them, their managers and admins).
+  userId    String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   messages  ChatMessage[]
 
   @@index([roleKey])
+  @@index([userId])
 }
 
 model ChatMessage {

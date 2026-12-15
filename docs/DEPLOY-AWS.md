@@ -74,6 +74,12 @@ To update: build and push a new image (use a new `image_tag` for an easy rollbac
   - Without the load balancer, configure app-level OIDC (`DEVCONTINUITY_OIDC_ISSUER`,
     `DEVCONTINUITY_OIDC_CLIENT_ID`, `DEVCONTINUITY_OIDC_CLIENT_SECRET`) and/or email magic links
     (`DEVCONTINUITY_SMTP_*`). The `/signin` page shows the available methods.
+  - Only **verified** emails sign in: the identity provider must send `email_verified: true`
+    (Google Workspace, Okta and Cognito do). Entra ID sends no `email_verified` claim: there, use a
+    single-tenant issuer (`https://login.microsoftonline.com/<tenant-id>/v2.0`, never `common`) and
+    set `DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1`. The same rule applies to the load balancer's claims.
+  - Email sign-in links open a page with a **Sign in** button; the link is used when it is pressed,
+    so mail scanners that open links do not use it up.
   - The first admins are the emails in `DEVCONTINUITY_ADMIN_EMAILS` (comma-separated); they become
     admins on first sign-in. Admins manage people (invite, change levels, disable) and settings.
   - Sessions are HttpOnly, Secure, SameSite=Lax cookies; only their SHA-256 is stored in Postgres.
@@ -107,6 +113,7 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DEVCONTINUITY_OIDC_ISSUER` | no | App-level OIDC issuer URL (when not using the ALB) |
 | `DEVCONTINUITY_OIDC_CLIENT_ID` | no | App-level OIDC client ID |
 | `DEVCONTINUITY_OIDC_CLIENT_SECRET` | no | App-level OIDC client secret |
+| `DEVCONTINUITY_OIDC_EMAIL_TRUSTED` | no | `1` accepts emails from a provider that sends no `email_verified` claim (single-tenant Entra ID only) |
 | `DEVCONTINUITY_OIDC_REDIRECT_URI` | no | Override redirect URI (default `<origin>/api/auth/oidc/callback`) |
 | `DEVCONTINUITY_SMTP_HOST` | no | SMTP host for email magic links |
 | `DEVCONTINUITY_SMTP_PORT` | no | SMTP port (default 587; 465 uses TLS) |

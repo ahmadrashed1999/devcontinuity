@@ -488,7 +488,7 @@ async function sendToOwner(item: Item, ev: Evidence) {
   const parent = fresh.parentId ? await db.workItem.findUnique({ where: { id: fresh.parentId } }) : null;
   if (parent?.kind === 'compare') {
     const kids = await db.workItem.findMany({ where: { parentId: parent.id } });
-    if (kids.every((k) => k.status === 'owner_review' || TERMINAL.includes(k.status)) && !(await db.decisionRequest.findFirst({ where: { workItemId: parent.id, status: 'pending' } }))) {
+    if (kids.every((k) => k.status === 'owner_review' || TERMINAL.includes(k.status)) && !(await db.decisionRequest.findFirst({ where: { workItemId: parent.id, status: { in: ['pending', 'answering'] } } }))) {
       const opts = kids.filter((k) => k.status === 'owner_review').map((k, i) => ({ id: `pick:${k.id}`, label: `Merge ${String.fromCharCode(65 + i)} (${k.executor})` }));
       const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: 'ceo', departmentId: parent.departmentId }) : null;
       await db.decisionRequest.create({ data: { kind: 'compare', title: `Compare results: ${parent.title}`, question: 'Two agents worked on the same task in separate worktrees. Pick the one to merge, or reject both.', context: kids.map((k, i) => `### ${String.fromCharCode(65 + i)} — ${k.executor} (${k.status})\n${parseJson<Evidence>(k.evidence, {}).diffStat ?? ''}\nReview: ${parseJson<Evidence>(k.evidence, {}).review?.summary ?? '—'}\nCost: $${k.costUsd.toFixed(2)}`).join('\n\n'), options: JSON.stringify([...opts, { id: 'reject', label: 'Reject both' }]), workItemId: parent.id, orderId: parent.orderId, fromRoleKey: 'ceo', assigneeUserId } });
@@ -633,11 +633,26 @@ export async function submitHumanTask(itemId: string, actor: Actor | null | unde
 }
 
 // ---------------- Owner decisions ----------------
+/** One answer per decision: two people answering at once would both run the merge/plan side effects. */
 export async function answerDecision(id: string, answer: string, comment?: string, actor?: Actor | null): Promise<{ message: string }> {
   const db = prisma();
+  // Compare-and-set: only one caller moves pending -> answering (withLock is re-entrant per process).
+  // shortcut: a process that dies mid-answer leaves the decision "answering"; reset it to pending by hand.
+  const claimed = await db.decisionRequest.updateMany({ where: { id, status: 'pending' }, data: { status: 'answering' } });
+  if (claimed.count !== 1) throw Object.assign(new Error('This decision is no longer pending.'), { status: 409 });
+  try {
+    return await answerDecisionLocked(id, answer, comment, actor ?? currentActor());
+  } catch (e) {
+    await db.decisionRequest.updateMany({ where: { id, status: 'answering' }, data: { status: 'pending' } }).catch(() => undefined);
+    throw e;
+  }
+}
+
+async function answerDecisionLocked(id: string, answer: string, comment: string | undefined, actor: Actor | null | undefined): Promise<{ message: string }> {
+  const db = prisma();
   const d = await db.decisionRequest.findUnique({ where: { id } });
-  if (!d || d.status !== 'pending') throw new Error('This decision is no longer pending.');
-  const who = actor ?? currentActor();
+  if (!d || d.status !== 'answering') throw new Error('This decision is no longer pending.');
+  const who = actor;
   if (serverMode() && !can(who, 'people')) {
     if (!who || who.kind !== 'user' || !d.assigneeUserId || d.assigneeUserId !== who.userId) {
       throw Object.assign(new Error('Only the assigned approver or an admin can answer this decision.'), { status: 403 });

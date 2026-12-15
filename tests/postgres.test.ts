@@ -160,6 +160,10 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
     expect(row.userId).toBe(user.id);
     expect(row.events[0].text).not.toContain(secret);
     const hits = await searchEvents('connector billing');
+    // Session visibility filter (auth/visibility.ts) with $n placeholders after the query parameter.
+    expect((await searchEvents('connector billing', { userIds: [user.id], agent: 'claude-code' })).total).toBeGreaterThan(0);
+    expect((await searchEvents('connector billing', { userIds: ['someone-else', 'another'] })).total).toBe(0);
+    expect((await searchEvents('connector billing', { userIds: [] })).total).toBe(0);
     expect(hits.hits.some((h) => h.sessionId === stored.sessionId)).toBe(true);
     await setCompanyCapturePolicy('summaries');
     await expect(ingestConnectorRecord(actor, { source: 'api', agent: 'claude-code', session: `${tag}-2`, payload: { kind: 'prompt', text: 'full' } })).rejects.toMatchObject({ status: 403 });

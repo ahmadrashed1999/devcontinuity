@@ -18,6 +18,7 @@ import { PRIORITIES, TASK_STATUSES, VERIFICATION_LEVELS } from '@/server/intelli
 import { cancelJob, getJob, startJob, subscribeJob } from '@/server/jobs/manager';
 import { exportSession, rawRecord } from '@/server/export';
 import { globalSearch } from '@/server/search';
+import { assertSessionVisible, sessionVisibilityWhere, visibleSessionUserIds } from '@/server/auth/visibility';
 import { PathError, isInside, safeFileName, validateLocalPath } from '@/server/security/paths';
 import { redactSecrets } from '@/server/security/redact';
 import { extractZipSafely } from '@/server/zip';
@@ -227,7 +228,7 @@ const routes: Route[] = [
 
   // ---------- Sessions ----------
   ['GET', 'sessions', async (req) => {
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { ...(await sessionVisibilityWhere()) };
     if (q(req, 'projectId')) where.projectId = q(req, 'projectId');
     if (q(req, 'agent')) where.agent = q(req, 'agent');
     if (q(req, 'endState')) where.endState = q(req, 'endState');
@@ -242,12 +243,14 @@ const routes: Route[] = [
     return json({ total, rows: page.rows, nextCursor: page.nextCursor });
   }, { action: 'read' }],
   ['GET', 'sessions/:id', async (_r, [id]) => {
+    await assertSessionVisible(id);
     const s = await prisma().session.findUnique({ where: { id }, include: { project: { select: { id: true, name: true } } } });
     if (!s) throw new HttpError(404, 'Session not found.');
     const subagents = await prisma().session.findMany({ where: { agent: s.agent, parentExternalId: s.externalId, isSubagent: true }, select: { id: true, title: true, subagentId: true, eventCount: true, endState: true } });
     return json({ ...s, providerMeta: parseJson(s.providerMeta, {}), models: parseJson(s.models, []), subagents });
   }, { action: 'read' }],
   ['GET', 'sessions/:id/events', async (req, [id]) => {
+    await assertSessionVisible(id);
     const kinds = (q(req, 'kinds') ?? '').split(',').filter((k) => /^[a-z_]+$/.test(k));
     const where: Record<string, unknown> = { sessionId: id };
     if (kinds.length) where.kind = { in: kinds };
@@ -259,11 +262,12 @@ const routes: Route[] = [
     const rows = await prisma().event.findMany({ where, orderBy: { seq: 'asc' }, take });
     return json({ rows: rows.map((e) => ({ ...e, meta: parseJson(e.meta, null) })), hasMore: rows.length === take });
   }, { action: 'read' }],
-  ['GET', 'sessions/:id/raw/:seq', async (_r, [id, seq]) => json(await rawRecord(id, Number(seq))), { action: 'read' }],
-  ['GET', 'sessions/:id/export', async (req, [id]) => exportSession(id, (q(req, 'format') ?? 'markdown') as 'json' | 'jsonl' | 'markdown'), { action: 'read' }],
+  ['GET', 'sessions/:id/raw/:seq', async (_r, [id, seq]) => (await assertSessionVisible(id), json(await rawRecord(id, Number(seq)))), { action: 'read' }],
+  ['GET', 'sessions/:id/export', async (req, [id]) => (await assertSessionVisible(id), exportSession(id, (q(req, 'format') ?? 'markdown') as 'json' | 'jsonl' | 'markdown')), { action: 'read' }],
 
   // ---------- Continue with another agent ----------
   ['GET', 'resume', async (req) => {
+    await assertSessionVisible(q(req, 'sessionId'));
     const ctx = await buildResumeContext({ projectId: q(req, 'projectId'), sessionId: q(req, 'sessionId') });
     const agent = q(req, 'agent') ?? 'generic';
     return json({ prompt: renderContinuationPrompt(ctx, agent), context: { project: ctx.project, focus: ctx.focus, taskCounts: ctx.taskCounts, nextSteps: ctx.nextSteps, git: ctx.git ? { branch: ctx.git.branch, changes: ctx.git.counts.total, head: ctx.git.head } : null } });
@@ -271,6 +275,7 @@ const routes: Route[] = [
   ['GET', 'handoffs', async (req) => json(await prisma().handoff.findMany({ where: { projectId: q(req, 'projectId') }, orderBy: { createdAt: 'desc' }, take: 50, include: { project: { select: { name: true } } } })), { action: 'read' }],
   ['POST', 'handoffs/preview', async (req) => {
     const b = await body(req);
+    if (typeof b.sessionId === 'string') await assertSessionVisible(b.sessionId);
     return json(await previewHandoff({ projectId: typeof b.projectId === 'string' ? b.projectId : undefined, sessionId: typeof b.sessionId === 'string' ? b.sessionId : undefined, targetAgent: typeof b.targetAgent === 'string' ? b.targetAgent : 'generic' }));
   }, { action: 'read' }],
   ['POST', 'handoffs', async (req) => {
@@ -359,7 +364,7 @@ const routes: Route[] = [
   }, { action: 'write' }],
 
   // ---------- Search ----------
-  ['GET', 'search', async (req) => json(await globalSearch(q(req, 'q') ?? '', { projectId: q(req, 'projectId'), agent: q(req, 'agent'), kinds: q(req, 'kinds')?.split(','), limit: Number(q(req, 'limit')) || 40, offset: Number(q(req, 'offset')) || 0 })), { action: 'read' }],
+  ['GET', 'search', async (req) => json(await globalSearch(q(req, 'q') ?? '', { userIds: await visibleSessionUserIds(), projectId: q(req, 'projectId'), agent: q(req, 'agent'), kinds: q(req, 'kinds')?.split(','), limit: Number(q(req, 'limit')) || 40, offset: Number(q(req, 'offset')) || 0 })), { action: 'read' }],
 
   // ---------- Settings & AI ----------
   ['GET', 'settings', async () => json({ aiConsent: await getSetting('aiConsent', false), aiModel: await getSetting('aiModel', ''), agentRoots: await getSetting('agentRoots', {}), ai: await aiStatus(), adapters: ADAPTERS.map((a) => ({ id: a.id, label: a.label, capabilities: a.capabilities, defaultRoots: a.defaultRoots() })) }), { action: 'read' }],
@@ -421,6 +426,18 @@ const ORG_HANDLERS = new Set<Handler>(orgRoutes.map((r) => r[2]));
 routes.push(...orgRoutes);
 export const allRoutes: Route[] = routes;
 
+/**
+ * Routes that read or write a project folder (or run commands) on this machine's own disk. On a
+ * company server project paths come from employees' machines, so a crafted path such as /app would
+ * point these at the server itself: they only exist in personal mode.
+ */
+export const LOCAL_DISK_ROUTES = new Set([
+  'GET projects/:id/diff', 'GET projects/:id/git', 'GET projects/:id/rules', 'GET projects/:id/worktrees',
+  'POST projects/:id/docs', 'PUT projects/:id/docs/:type', 'PUT projects/:id/rules', 'POST projects/:id/rules/import', 'POST projects/:id/rules/sync',
+  'PUT projects/:id/test-command', 'POST projects/:id/verify', 'POST verify/:id/cancel', 'POST tasks/bulk-verify',
+  'POST handoffs/:id/dropin', 'POST skills/copy', 'GET agents/detect', 'GET claude/status',
+]);
+
 /** From the phone (via the Cloudflare tunnel) the API is read-only, except answering decisions when the owner allows it. */
 async function remoteAllowed(method: string, segs: string[]): Promise<boolean> {
   if (method === 'GET') return !(segs[0] === 'backups' && segs[2] === 'download');
@@ -478,6 +495,7 @@ export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Prom
       return await found.h(req, found.m);
     }
 
+    if (LOCAL_DISK_ROUTES.has(`${method} ${found.pattern}`)) return json({ error: 'This works on project folders of a personal install and is not available on a company server.' }, 404);
     const pathToken = segs.length >= 3 && (segs[0] === 'ingest' || segs[0] === 'otlp') && segs[1] === 't' ? decodeURIComponent(segs[2]) : undefined;
     let actor: Actor;
     if (rule.public) {

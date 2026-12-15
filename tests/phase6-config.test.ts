@@ -217,7 +217,7 @@ describe('role catalog, templates and company policies', () => {
     const cliItem = await prisma().workItem.create({ data: { title: 'Blocked CLI work', kind: 'task', type: 'document', status: 'queued', departmentId: dept.id, roleKey: cliRole.key } });
     await tick();
     let failed = await prisma().workItem.findUniqueOrThrow({ where: { id: cliItem.id } });
-    for (let i = 0; i < 40 && failed.status === 'queued'; i++) {
+    for (let i = 0; i < 200 && (failed.status === 'queued' || failed.status === 'running'); i++) {
       await sleep(25);
       failed = await prisma().workItem.findUniqueOrThrow({ where: { id: cliItem.id } });
     }

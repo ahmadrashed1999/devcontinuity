@@ -1798,7 +1798,7 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
   };
   const focusAt = (x: number, y: number) => {
     setCameraMode('overview');
-    setFocus({ x, y, nonce: Date.now() });
+    setFocus((f) => ({ x, y, nonce: (f?.nonce ?? 0) + 1 }));
   };
   const jumpToRole = (r: OfficeRole) => {
     setFloorDept(r.departmentKey);

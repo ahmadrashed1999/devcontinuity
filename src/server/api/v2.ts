@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { visibleSessionUserIds } from '../auth/visibility';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { detectAgents, LAUNCH_AGENTS, LaunchAgent } from '../agents/binaries';
@@ -44,6 +45,12 @@ function need(cond: unknown, msg: string): asserts cond {
 function devcontinuityMcpSnippets() {
   const m = mcpServer();
   return mcpSnippets('devcontinuity', m.command, m.args);
+}
+
+/** Server mode: Ask threads are visible like the sessions they quote (own, managed people, or all). */
+async function askThreadWhere(): Promise<{ userId?: { in: string[] } }> {
+  const ids = await visibleSessionUserIds();
+  return ids === null ? {} : { userId: { in: ids } };
 }
 
 export const v2Routes: Route[] = [
@@ -197,8 +204,8 @@ export const v2Routes: Route[] = [
     need(str(b.question) && String(b.question).trim().length > 2, 'Ask a question.');
     return json(await ask(String(b.question).trim(), { threadId: str(b.threadId), projectId: str(b.projectId) }));
   }, { action: 'analyze' }],
-  ['GET', 'ask/threads', async () => json(await prisma().chatThread.findMany({ orderBy: { updatedAt: 'desc' }, take: 50 })), { action: 'read' }],
-  ['GET', 'ask/threads/:id', async (_r, [id]) => json(await prisma().chatThread.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } })), { action: 'read' }],
+  ['GET', 'ask/threads', async () => json(await prisma().chatThread.findMany({ where: await askThreadWhere(), orderBy: { updatedAt: 'desc' }, take: 50 })), { action: 'read' }],
+  ['GET', 'ask/threads/:id', async (_r, [id]) => json(await prisma().chatThread.findFirst({ where: { id, ...(await askThreadWhere()) }, include: { messages: { orderBy: { createdAt: 'asc' } } } })), { action: 'read' }],
 
   // ---------- Verification & triage ----------
   ['GET', 'projects/:id/verify', async (_r, [id]) => {
