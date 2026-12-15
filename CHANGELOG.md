@@ -8,6 +8,37 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **People, sign-in and permissions (server mode, Phase 3):**
+  - `User`, `Membership` (per department, or company-wide, at Admin / Manager / Member / Viewer),
+    `UserSession` (hashed session ids, HttpOnly Secure SameSite=Lax cookie, 30-day expiry),
+    `ApiToken` (personal tokens, only SHA-256 stored, revocable and expiring, shown once) and
+    `MagicLinkToken` tables, plus `DecisionRequest.assigneeUserId` and
+    `AuditEvent.actorUserId`/`actorTokenId` (migration `20261215130000_people_auth`).
+  - Three ways to sign in, all ending in the same `User`: the load balancer's OIDC
+    (`x-amzn-oidc-data`, auto-create only for `DEVCONTINUITY_AUTO_JOIN=1`, allowed email domains or
+    admin emails; otherwise "ask an admin to invite you"), app-level OIDC with PKCE, state and
+    nonce checks via `openid-client` (`DEVCONTINUITY_OIDC_*`), and single-use 15-minute email magic
+    links (`DEVCONTINUITY_SMTP_*`, rate limited per email and per IP, same response whether or not
+    the email exists, via `nodemailer`). `DEVCONTINUITY_ADMIN_EMAILS` become admins on first
+    sign-in. Minimal `/signin` page plus "signed in as … / sign out" in the shell.
+  - One permission table (`src/server/auth/permissions.ts`) with four levels and department-scoped
+    and company-wide actions. Every API route declares its permission as the 4th tuple element
+    (a test fails if any route is missing one); the router enforces it centrally and resolves
+    department-scoped routes from the path or body. Routes with no declared action are refused in
+    server mode. Admin-only settings tabs and actions are hidden in the UI.
+  - **People admin** (server mode, company admins): Settings → People lists users, invites people
+    with memberships, changes levels, disables/enables accounts (sessions are deleted; the last
+    active admin cannot be removed).
+  - **Approver routing:** new decisions are assigned to the named approver, the role's linked
+    human (when a role is a human seat), a manager of the department, or else admins
+    (`assigneeUserId = null`). Only the assignee or a company admin may answer; non-admins only see
+    decisions assigned to them.
+  - **Personal API tokens** (Settings → API tokens) with kind user/connector/agent, expiry, last 4
+    characters for display and revocation. `DEVCONTINUITY_API_TOKEN` remains as the break-glass
+    admin token. Audit events record the acting user or token; any mutating API route without its
+    own audit entry gets one centrally.
+  - `GET /api/auth/methods`, `GET /api/auth/me`, `POST /api/auth/signout`, magic-link and OIDC
+    routes; `GET/POST/PATCH/DELETE /api/people…` and `/api/tokens…`.
 - **Server mode for companies** (`DEVCONTINUITY_MODE=server`), next to the unchanged personal mode:
   Postgres instead of SQLite (`prisma/postgres/schema.prisma` is generated from
   `prisma/schema.prisma` by `scripts/postgres-schema.mjs`; migrations in `prisma/postgres/migrations`;

@@ -68,24 +68,61 @@ describe('server-mode proxy', () => {
     expect(signed.cookies.get('dc_token')).toBeUndefined();
   });
 
-  it('accepts API calls with the sign-in or the bearer token only', async () => {
+  it('accepts API calls with a sign-in, a well-formed session cookie or a well-formed bearer token', async () => {
     const { proxy } = await import('@/proxy');
     expect((await proxy(req('/api/sessions', 'ai.example.com'))).status).toBe(401);
     expect((await proxy(req('/api/sessions', 'ai.example.com', { authorization: `Bearer ${TOKEN}` }))).status).toBe(200);
-    expect((await proxy(req('/api/sessions', 'ai.example.com', { authorization: `Bearer ${'b'.repeat(64)}` }))).status).toBe(401);
+    // The proxy no longer knows every personal token: it checks the shape; the router resolves it in the database.
+    expect((await proxy(req('/api/sessions', 'ai.example.com', { authorization: `Bearer ${'b'.repeat(64)}` }))).status).toBe(200);
+    expect((await proxy(req('/api/sessions', 'ai.example.com', { authorization: 'Bearer too-short' }))).status).toBe(401);
+    expect((await proxy(req('/api/sessions', 'ai.example.com', { cookie: `dc_session=${'s'.repeat(43)}` }))).status).toBe(200);
+    expect((await proxy(req('/api/sessions', 'ai.example.com', { cookie: 'dc_session=bad!' }))).status).toBe(401);
     expect((await proxy(req('/api/sessions', 'ai.example.com', { 'x-amzn-oidc-data': albToken() }))).status).toBe(200);
     expect((await proxy(req('/api/sessions', 'ai.example.com', { 'x-amzn-oidc-data': albToken(), origin: 'https://evil.example.com' }))).status).toBe(403);
+  });
+
+  it('keeps the sign-in page and sign-in API public', async () => {
+    const { proxy } = await import('@/proxy');
+    expect((await proxy(req('/signin', 'ai.example.com'))).status).toBe(200);
+    expect((await proxy(req('/api/auth/methods', 'ai.example.com'))).status).toBe(200);
+    expect((await proxy(req('/api/auth/oidc/start', 'ai.example.com'))).status).toBe(200);
+    // Cross-origin sign-in API calls are still refused.
+    expect((await proxy(req('/api/auth/magic/request', 'ai.example.com', { origin: 'https://evil.example.com' }))).status).toBe(403);
+  });
+
+  it('redirects signed-out page visits to /signin when there is no load balancer', async () => {
+    vi.stubEnv('DEVCONTINUITY_ALB_ARN', '');
+    const { proxy } = await import('@/proxy');
+    const r = await proxy(req('/sessions', 'ai.example.com'));
+    expect(r.status).toBe(307);
+    expect(r.headers.get('location')).toContain('/signin');
   });
 
   it('without a load balancer, a listed localhost works like personal mode (docker compose)', async () => {
     vi.stubEnv('DEVCONTINUITY_ALB_ARN', '');
     vi.stubEnv('DEVCONTINUITY_PUBLIC_HOST', 'localhost');
+    vi.stubEnv('DEVCONTINUITY_SMTP_HOST', '');
+    vi.stubEnv('DEVCONTINUITY_OIDC_ISSUER', '');
     const { proxy } = await import('@/proxy');
     const page = await proxy(req('/', 'localhost:3210'));
     expect(page.status).toBe(200);
     expect(page.cookies.get('dc_token')?.value).toBe(TOKEN);
     expect((await proxy(req('/api/sessions', 'localhost:3210'))).status).toBe(401);
     expect((await proxy(req('/api/sessions', 'localhost:3210', { cookie: `dc_token=${TOKEN}` }))).status).toBe(200);
+  });
+
+  it('uses app sign-in on localhost when OIDC or SMTP is configured instead of the break-glass cookie', async () => {
+    vi.stubEnv('DEVCONTINUITY_ALB_ARN', '');
+    vi.stubEnv('DEVCONTINUITY_PUBLIC_HOST', 'localhost');
+    vi.stubEnv('DEVCONTINUITY_SMTP_HOST', 'smtp.example.com');
+    const { proxy } = await import('@/proxy');
+    const page = await proxy(req('/', 'localhost:3210'));
+    expect(page.status).toBe(307);
+    expect(page.headers.get('location')).toContain('/signin');
+    expect(page.cookies.get('dc_token')).toBeUndefined();
+    expect((await proxy(req('/signin', 'localhost:3210'))).status).toBe(200);
+    expect((await proxy(req('/api/sessions', 'localhost:3210'))).status).toBe(401);
+    expect((await proxy(req('/api/sessions', 'localhost:3210', { authorization: `Bearer ${TOKEN}` }))).status).toBe(200);
   });
 });
 

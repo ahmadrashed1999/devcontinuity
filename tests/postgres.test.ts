@@ -117,4 +117,29 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
     expect((await prisma().job.findUniqueOrThrow({ where: { id: fresh.id } })).status).toBe('running');
     expect((await prisma().job.findUniqueOrThrow({ where: { id: dead.id } })).status).toBe('failed');
   });
+
+  it('stores people, sessions and tokens and enforces database rate limits atomically on Postgres', async () => {
+    const { inviteUser } = await import('@/server/auth/people');
+    const { createUserSession, resolveSession } = await import('@/server/auth/sessions');
+    const { createApiToken, resolveApiToken } = await import('@/server/auth/tokens');
+    const { resolveApprover } = await import('@/server/auth/approvers');
+    const { checkRateLimit } = await import('@/server/auth/rate-limit');
+    const { prisma } = await import('@/server/db');
+    const tag = `pg-${Date.now().toString(36)}`;
+    const dept = await prisma().department.create({ data: { key: `${tag}-dept`, name: 'Postgres Dept', nameAr: 'قسم' } });
+    const user = await inviteUser({ email: `${tag}@Example.com`, name: 'PG User', memberships: [{ departmentId: dept.id, level: 'manager' }] });
+    expect(user.email).toBe(`${tag}@example.com`);
+    expect(await resolveApprover({ departmentId: dept.id, namedUserId: user.id })).toBe(user.id);
+    const session = await createUserSession(user.id, 'postgres-test');
+    expect((await resolveSession(session.token))?.userId).toBe(user.id);
+    const token = await createApiToken(user.id, { name: 'PG token', kind: 'agent' });
+    expect((await resolveApiToken(token.token))?.user.id).toBe(user.id);
+
+    // Concurrent atomic upsert: 6 calls with limit 3 -> exactly 3 allowed, final count 6.
+    const key = `pg-rate-${tag}`;
+    const results = await Promise.all(Array.from({ length: 6 }, () => checkRateLimit(key, 3, 60_000)));
+    expect(results.filter((r) => r.allowed)).toHaveLength(3);
+    expect(Math.max(...results.map((r) => r.count))).toBe(6);
+    await prisma().rateLimitBucket.delete({ where: { key } });
+  });
 });
