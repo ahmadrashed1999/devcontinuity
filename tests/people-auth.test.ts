@@ -93,8 +93,9 @@ describe('route permission coverage', () => {
       if (PERMISSIONS[access.action].departmentScoped) expect(typeof access.department, `${method} ${pattern} needs a department resolver`).toBe('function');
       used.add(access.action);
     }
-    // Every action in the table is actually used (no dead permission).
-    expect([...used].sort()).toEqual(Object.keys(PERMISSIONS).sort());
+    // Every route action in the table is actually used (internal MCP/work-item checks have no route of their own).
+    const routeActions = Object.entries(PERMISSIONS as Record<string, { internal?: boolean }>).filter(([, r]) => !r.internal).map(([k]) => k).sort();
+    expect([...used].sort()).toEqual(routeActions);
   });
 });
 

@@ -142,4 +142,31 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
     expect(Math.max(...results.map((r) => r.count))).toBe(6);
     await prisma().rateLimitBucket.delete({ where: { key } });
   });
+
+  it('ingests connector sessions with user attribution, indexes them for search and enforces capture policy', async () => {
+    const { inviteUser } = await import('@/server/auth/people');
+    const { ingestConnectorRecord } = await import('@/server/connector/ingest');
+    const { setCompanyCapturePolicy } = await import('@/server/connector/policy');
+    const { searchEvents } = await import('@/server/search');
+    const { issueRunToken, resolveRunToken } = await import('@/server/runs/tokens');
+    const { prisma } = await import('@/server/db');
+    const tag = `pg-conn-${Date.now().toString(36)}`;
+    const user = await inviteUser({ email: `${tag}@example.com`, memberships: [{ departmentId: null, level: 'member' }] });
+    const actor = { kind: 'user' as const, isAdmin: false, label: user.email, userId: user.id, email: user.email, memberships: [{ departmentId: null, level: 'member' }] };
+    await setCompanyCapturePolicy('full');
+    const secret = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
+    const stored = await ingestConnectorRecord(actor, { source: 'api', agent: 'claude-code', session: `${tag}-sess`, payload: { kind: 'prompt', text: `Postgres connector billing search ${secret}` } });
+    const row = await prisma().session.findUniqueOrThrow({ where: { id: stored.sessionId }, include: { events: true } });
+    expect(row.userId).toBe(user.id);
+    expect(row.events[0].text).not.toContain(secret);
+    const hits = await searchEvents('connector billing');
+    expect(hits.hits.some((h) => h.sessionId === stored.sessionId)).toBe(true);
+    await setCompanyCapturePolicy('summaries');
+    await expect(ingestConnectorRecord(actor, { source: 'api', agent: 'claude-code', session: `${tag}-2`, payload: { kind: 'prompt', text: 'full' } })).rejects.toMatchObject({ status: 403 });
+    await setCompanyCapturePolicy('full');
+    const work = await prisma().workItem.create({ data: { title: 'PG run', status: 'running' } });
+    const run = await prisma().run.create({ data: { workItemId: work.id, purpose: 'work', executor: 'codex' } });
+    const issued = await issueRunToken(run.id);
+    expect((await resolveRunToken(issued.token))?.runId).toBe(run.id);
+  });
 });
