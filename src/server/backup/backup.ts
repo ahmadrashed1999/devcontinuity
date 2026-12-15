@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { dataDir, dataPath, dbPath, ensureDir, timestampSlug } from '../config';
+import { dataDir, dataPath, dbPath, ensureDir, serverMode, timestampSlug } from '../config';
 import { disconnectDb, ensureDb, prisma } from '../db';
 import { PathError, assertInsideData, isInside } from '../security/paths';
 import { createZip, extractZipSafely, type ZipSource } from '../zip';
 
 /** Consistent snapshot of the live database (VACUUM INTO works while the app is running). */
 async function snapshotDb(target: string) {
+  // shortcut: server mode relies on RDS automated snapshots (docs/DEPLOY-AWS.md); add pg_dump to S3 if customers ask for in-app backups.
+  if (serverMode()) throw new PathError('In server mode the database is backed up by RDS automated snapshots. See docs/DEPLOY-AWS.md.');
   assertInsideData(target);
   if (fs.existsSync(target)) throw new PathError(`${target} already exists.`);
   await prisma().$executeRawUnsafe(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
@@ -37,6 +39,7 @@ export async function createBackup(opts: { includeArchives?: boolean; note?: str
  * archive files are merged in without overwriting existing files.
  */
 export async function restoreBackup(file: string) {
+  if (serverMode()) throw new PathError('In server mode, restore an RDS snapshot instead. See docs/DEPLOY-AWS.md.');
   const resolved = path.resolve(file);
   if (!isInside(resolved, dataPath('backups')) && !isInside(resolved, dataPath('uploads'))) throw new PathError('Backups can only be restored from the DevContinuity backups or uploads folder.');
   const stamp = timestampSlug();

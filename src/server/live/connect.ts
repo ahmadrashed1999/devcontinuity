@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apiToken, dataDir, dataPath, ensureDir, homeDir, timestampSlug } from '../config';
+import { readConnectorConfig, type ConnectorConfig } from '../connector/config';
 import { listLiveStreams } from './store';
 
 /**
@@ -100,7 +101,12 @@ export function mcpServer(): { command: string; args: string[] } {
   if (isPackagedInstall()) return { command: 'node', args: [fwd(writeStableEntryPoints().mcp)] };
   return { command: 'node', args: [fwd(tsxCli(appRoot())), fwd(path.join(appRoot(), 'scripts', 'mcp.ts'))] };
 }
-const otlpBase = () => `http://localhost:${PORT}/api/otlp`;
+function otlpTarget(): { base: string; token: string; remote: boolean; mode: 'summaries' | 'full' } {
+  const c = readConnectorConfig();
+  if (c) return { base: `${c.serverUrl}/api/otlp`, token: c.token, remote: true, mode: c.privacy?.mode === 'summaries' ? 'summaries' : 'full' };
+  return { base: `http://localhost:${PORT}/api/otlp`, token: apiToken(), remote: false, mode: 'full' };
+}
+
 
 function configPaths() {
   const home = homeDir();
@@ -216,12 +222,15 @@ export function planConnect(agent: ConnectAgent, opts: { telemetry?: boolean; re
           setNestedHooks(cfg, events, hookCommand('gemini-cli'), remove, new Set(['BeforeTool', 'AfterTool']));
           setMcp(cfg, remove);
           const tel = cfg.telemetry as Rec | undefined;
-          if (remove && tel && String(tel.otlpEndpoint ?? '').startsWith(otlpBase())) delete cfg.telemetry;
-          if (!remove && opts.telemetry) cfg.telemetry = { ...(tel ?? {}), enabled: true, target: 'local', otlpEndpoint: `${otlpBase()}/t/${apiToken()}`, otlpProtocol: 'http', logPrompts: true };
+          if (remove && tel && String(tel.otlpEndpoint ?? '').includes('/api/otlp')) delete cfg.telemetry;
+          if (!remove && opts.telemetry) {
+            const target = otlpTarget();
+            cfg.telemetry = { ...(tel ?? {}), enabled: true, target: 'local', otlpEndpoint: `${target.base}/t/${target.token}`, otlpProtocol: 'http', logPrompts: target.mode !== 'summaries' };
+          }
         }),
       );
       plan.notes.push('Hooks need a recent Gemini CLI. Run /hooks inside Gemini CLI to confirm they are listed.');
-      if (opts.telemetry) plan.notes.push('Telemetry adds token usage. Its endpoint URL contains your local DevContinuity token; it is only accepted from this PC.');
+      if (opts.telemetry) plan.notes.push('Telemetry adds token usage. The endpoint URL contains your DevContinuity token; treat it like a password.');
       break;
     }
     case 'cursor': {
@@ -253,12 +262,13 @@ export function planConnect(agent: ConnectAgent, opts: { telemetry?: boolean; re
       plan.commands.push(remove ? 'claude mcp remove --scope user devcontinuity' : `claude mcp add --scope user devcontinuity -- ${mcp.command} ${mcp.args.map((a) => `"${a}"`).join(' ')}`);
       plan.notes.push('Claude Code transcripts are already imported automatically; the MCP server adds summaries and cross-agent history.');
       if (opts.telemetry || remove) {
-        const keys: Rec = { CLAUDE_CODE_ENABLE_TELEMETRY: '1', OTEL_LOGS_EXPORTER: 'otlp', OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json', OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: `${otlpBase()}/v1/logs`, OTEL_EXPORTER_OTLP_HEADERS: `Authorization=Bearer ${apiToken()}`, OTEL_LOG_USER_PROMPTS: '1' };
+        const target = otlpTarget();
+        const keys: Rec = { CLAUDE_CODE_ENABLE_TELEMETRY: '1', OTEL_LOGS_EXPORTER: 'otlp', OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json', OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: `${target.base}/v1/logs`, OTEL_EXPORTER_OTLP_HEADERS: `Authorization=Bearer ${target.token}`, OTEL_LOG_USER_PROMPTS: target.mode === 'summaries' ? '0' : '1' };
         push(
           jsonChange(p.claudeSettings, remove ? 'Remove DevContinuity telemetry settings' : 'Send OpenTelemetry logs (cost, tokens, tool results) to DevContinuity', (cfg) => {
             const env = ((cfg.env as Rec | undefined) ??= {}) as Rec;
             // Only remove telemetry settings that point at DevContinuity; someone else's exporter is left alone.
-            const ours = String(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ?? '').startsWith(otlpBase());
+            const ours = String(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ?? '').includes('/api/otlp');
             if (remove) {
               if (ours) for (const k of Object.keys(keys)) delete env[k];
             } else Object.assign(env, keys);
@@ -277,13 +287,14 @@ export function planConnect(agent: ConnectAgent, opts: { telemetry?: boolean; re
       const otelRe = tomlBlock(after, 'otel');
       const hasOtel = otelRe.test(after);
       if (opts.telemetry && !remove) {
-        if (hasOtel && !after.match(otelRe)?.[0].includes(otlpBase())) plan.notes.push('An [otel] section already exists in config.toml; telemetry was left unchanged.');
+        const target = otlpTarget();
+        if (hasOtel && !after.match(otelRe)?.[0].includes('/api/otlp')) plan.notes.push('An [otel] section already exists in config.toml; telemetry was left unchanged.');
         else {
           after = after.replace(otelRe, '');
-          after = `${after.replace(/\s*$/, '')}\n\n[otel]\nlog_user_prompt = true\nexporter = { otlp-http = { endpoint = "${otlpBase()}/v1/logs", protocol = "json", headers = { "Authorization" = "Bearer ${apiToken()}" } } }\n`;
+          after = `${after.replace(/\s*$/, '')}\n\n[otel]\nlog_user_prompt = ${target.mode === 'summaries' ? 'false' : 'true'}\nexporter = { otlp-http = { endpoint = "${target.base}/v1/logs", protocol = "json", headers = { "Authorization" = "Bearer ${target.token}" } } }\n`;
         }
       }
-      if (remove && hasOtel && after.match(otelRe)?.[0].includes(otlpBase())) after = after.replace(otelRe, '');
+      if (remove && hasOtel && after.match(otelRe)?.[0].includes('/api/otlp')) after = after.replace(otelRe, '');
       after = after.replace(/\n{3,}/g, '\n\n').replace(/^\s+/, '');
       if (after !== (before ?? '')) plan.changes.push({ file: p.codexConfig, description: remove ? 'Remove DevContinuity MCP server and telemetry' : `Add the DevContinuity MCP server${opts.telemetry ? ' and OpenTelemetry export' : ''}`, before, after });
       plan.notes.push('Codex rollouts are already imported automatically; the MCP server adds summaries and cross-agent history.');
@@ -297,8 +308,11 @@ export function planConnect(agent: ConnectAgent, opts: { telemetry?: boolean; re
           setNestedHooks(cfg, events, hookCommand('qwen-code'), remove, new Set(['BeforeTool', 'AfterTool']));
           setMcp(cfg, remove);
           const tel = cfg.telemetry as Rec | undefined;
-          if (remove && tel && String(tel.otlpEndpoint ?? '').startsWith(otlpBase())) delete cfg.telemetry;
-          if (!remove && opts.telemetry) cfg.telemetry = { ...(tel ?? {}), enabled: true, target: 'local', otlpEndpoint: `${otlpBase()}/t/${apiToken()}`, otlpProtocol: 'http', logPrompts: true };
+          if (remove && tel && String(tel.otlpEndpoint ?? '').includes('/api/otlp')) delete cfg.telemetry;
+          if (!remove && opts.telemetry) {
+            const target = otlpTarget();
+            cfg.telemetry = { ...(tel ?? {}), enabled: true, target: 'local', otlpEndpoint: `${target.base}/t/${target.token}`, otlpProtocol: 'http', logPrompts: target.mode !== 'summaries' };
+          }
         }),
       );
       plan.notes.push('Hooks only fire in Qwen Code versions that support Gemini-style hooks; older versions ignore them, and the MCP server still works.');
@@ -386,4 +400,82 @@ export function connectionStatus(): AgentConnection[] {
         return { ...base, hooks: mine.length > 0, mcp: has(p.kiroMcp, MCP_MARKS), telemetry: false };
     }
   });
+}
+
+/**
+ * Rewrites DevContinuity's own OpenTelemetry entries in connected agents' configs to the company
+ * server (or back to localhost when connector is null). Only files that already carry our OTLP
+ * endpoint are touched; each changed file is backed up first.
+ */
+export function retargetTelemetryForConnector(connector: ConnectorConfig | null): { updated: string[]; backupDir: string } {
+  const p = configPaths();
+  const base = connector ? `${connector.serverUrl}/api/otlp` : `http://localhost:${PORT}/api/otlp`;
+  const token = connector ? connector.token : apiToken();
+  const summaries = connector?.privacy?.mode === 'summaries';
+  const backupDir = ensureDir(dataPath('backups', 'agent-config', `${timestampSlug()}-connector`));
+  const updated: string[] = [];
+  const backup = (file: string, before: string) => {
+    try {
+      fs.writeFileSync(path.join(backupDir, `${path.basename(file)}-${updated.length}`), before, 'utf8');
+    } catch {
+      /* best effort */
+    }
+  };
+  const rewriteEndpoint = (endpoint: string) => {
+    const idx = endpoint.indexOf('/api/otlp');
+    if (idx < 0) return endpoint;
+    const tail = endpoint.slice(idx + '/api/otlp'.length);
+    if (tail.startsWith('/t/')) return `${base}/t/${token}`;
+    return `${base}${tail}`;
+  };
+  const jsonFile = (file: string, mutate: (cfg: Rec) => boolean) => {
+    const before = read(file);
+    if (before == null) return;
+    try {
+      const cfg = parseConfig(before, file);
+      if (!mutate(cfg)) return;
+      const after = `${JSON.stringify(cfg, null, 2)}\n`;
+      if (after === before) return;
+      backup(file, before);
+      fs.writeFileSync(file, after, 'utf8');
+      updated.push(file);
+    } catch {
+      /* unreadable config: leave it alone */
+    }
+  };
+  const rewriteTelemetryJson = (cfg: Rec) => {
+    const tel = cfg.telemetry as Rec | undefined;
+    if (!tel || typeof tel.otlpEndpoint !== 'string' || !tel.otlpEndpoint.includes('/api/otlp')) return false;
+    tel.otlpEndpoint = rewriteEndpoint(tel.otlpEndpoint);
+    tel.logPrompts = !summaries;
+    return true;
+  };
+  jsonFile(p.geminiSettings, rewriteTelemetryJson);
+  jsonFile(p.qwenSettings, rewriteTelemetryJson);
+  jsonFile(p.claudeSettings, (cfg) => {
+    const env = cfg.env as Rec | undefined;
+    if (!env || typeof env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT !== 'string' || !env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT.includes('/api/otlp')) return false;
+    env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = rewriteEndpoint(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT);
+    if ('OTEL_EXPORTER_OTLP_HEADERS' in env) env.OTEL_EXPORTER_OTLP_HEADERS = `Authorization=Bearer ${token}`;
+    if ('OTEL_LOG_USER_PROMPTS' in env) env.OTEL_LOG_USER_PROMPTS = summaries ? '0' : '1';
+    return true;
+  });
+  const codexBefore = read(p.codexConfig);
+  if (codexBefore != null) {
+    const blockRe = tomlBlock(codexBefore, 'otel');
+    const block = codexBefore.match(blockRe)?.[0];
+    if (block && block.includes('/api/otlp')) {
+      const nextBlock = block
+        .replace(/endpoint\s*=\s*"[^"]*"/, `endpoint = "${base}/v1/logs"`)
+        .replace(/("Authorization"\s*=\s*)"[^"]*"/, `$1"Bearer ${token}"`)
+        .replace(/log_user_prompt\s*=\s*(true|false)/, `log_user_prompt = ${summaries ? 'false' : 'true'}`);
+      if (nextBlock !== block) {
+        const after = codexBefore.replace(blockRe, nextBlock);
+        backup(p.codexConfig, codexBefore);
+        fs.writeFileSync(p.codexConfig, after, 'utf8');
+        updated.push(p.codexConfig);
+      }
+    }
+  }
+  return { updated, backupDir };
 }

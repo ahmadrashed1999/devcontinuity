@@ -8,6 +8,144 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Easy configuration (Phase 6):**
+  - **Setup wizard (`/setup`):** five guided steps for company name (shown in the sidebar), sign-in
+    method (AWS ALB, app-level OIDC or email magic links, using the environment methods that are
+    configured; the chosen method is enforced on `/signin`), AI providers (reusing the provider,
+    route and budget settings), an organization template (with a one-click enable for the AI
+    organization module) and inviting people from CSV. Setup state is saved in settings
+    (`GET/PUT /api/setup`); admins only in server mode.
+  - **CSV people import:** columns `name, email, department, title, manager`; a safe RFC-4180 CSV
+    reader (quoted fields, BOM, CRLF), preview with row-level errors, and an atomic import that
+    creates missing departments, user accounts, department memberships and **human seats**
+    (`Role.kind = human`) with reporting lines resolved by manager email or name. Duplicate
+    emails, disabled users, unknown managers and missing fields are reported before writing
+    (`POST /api/people/import`). Available in the wizard and Settings → People.
+  - **Role catalog and organization templates:** 12 ready-made roles in the Skills Shop style
+    (Accountant, QA Engineer, Recruiter, Content Writer, Customer Support, Data Analyst, Sales
+    Representative, Project Manager, Social Media Manager, UI/UX Designer, DevOps Engineer,
+    Contract Reviewer) that can be added to any department, plus three complete templates
+    (Software company, Agency, E-commerce) that create departments and roles in one step while
+    skipping existing keys (`GET /api/org/catalog`, `POST /api/org/catalog/apply`,
+    `GET /api/org/templates`, `POST /api/org/templates/apply`).
+  - **Configuration as YAML (`/setup?tab=config`):** export the whole organization (company name,
+    AI budget, policies, departments and budgets, people and memberships, custom agents, roles
+    with rules/instructions, executor/model route, autonomy, allowed commands, reporting lines)
+    as a versioned YAML file; paste or upload a file, see schema validation errors, preview a
+    field-level dry-run diff (creates/updates/removes/unchanged plus warnings) and apply only with
+    the preview hash (stale previews are refused with 409). Uses `zod` + `yaml`; import is
+    upsert-based for departments/people/roles (omitted entities are kept and listed as warnings),
+    custom agents are an exact list, and lowering the autonomy limit clamps existing roles
+    (`GET /api/org/config`, `POST /api/org/config/preview`, `POST /api/org/config/apply`).
+  - **Company policies (`/setup?tab=policies`):** allowed agent executors (null = all, or an
+    explicit list of API/built-in/custom agents), maximum autonomy per role (enforced on role
+    create/update, templates, catalog, YAML and the engine, and existing roles are lowered when
+    the limit drops), department budgets editable in one place, and per-department kill switches
+    that pause queued work, abort running runs/tasks and stop isolated ECS runs for that
+    department while keeping the queue (`GET/PUT /api/org/policy`).
+- **Humans and agents together in the Virtual Office (Phase 5):**
+  - **Human seats:** a role is now either an agent or a person (`Role.kind`, `Role.userId`). Hire
+    and profile editors in the Virtual Office let managers/admins create human seats, link an active
+    person, and switch seat type. Human seats appear with distinct avatars/labels and live presence
+    (online/away based on `User.lastSeenAt`, `DEVCONTINUITY_PRESENCE_TIMEOUT_MS`, default 5 min).
+    In the engine, tasks assigned to a human seat wait in `waiting_human`; a human review step waits
+    for the reviewer, and submitting/approving/requesting changes continues QA, security and owner
+    review. Decision routing prefers a human head seat in the department before manager membership.
+  - **Inbox (`/inbox`):** assigned decisions, reviews waiting for the person, tasks assigned to the
+    person, and `@mentions`, with counts in the shell badge. API: `GET /api/inbox` (cursor
+    paginated), `POST /api/inbox/tasks/:id/result` (submit, approve, request changes; assignee or
+    company admin only), and mention read endpoints. Mentions resolve active people by email,
+    local part, id or name, exclude the author, redact secrets and track read state. Shared chat
+    threads store `ChatMessage.authorUserId`; a person filling a human seat replies on the human
+    side of their seat thread and messages to the seat land in their inbox.
+  - **Notifications:** `notify()` now also queues redacted Slack, Microsoft Teams and email
+    deliveries (`OutboundNotification`). Company webhooks and each person's own webhooks/email
+    preference are configured in **Settings → Notifications**; webhook URLs are validated,
+    encrypted in the vault (`notify:company:*`, `notify:user:<id>:*`) and never returned. The
+    worker delivers queued rows with atomic claims, exponential retry backoff up to 5 attempts,
+    and never logs URLs or secrets. Email uses the existing `DEVCONTINUITY_SMTP_*` settings.
+  - **Scale:** the Virtual Office shows one floor per department with a department selector, seat
+    search with jump-to-desk, and a configurable 2D default threshold (`officeTwoDThreshold` in
+    Settings → Organization limits, default 30, or `DEVCONTINUITY_OFFICE_2D_THRESHOLD`). List APIs
+    (sessions, tasks, knowledge, orders, decisions, audit, notifications, inbox) support cursor
+    pagination. Migration `20261215170000_humans_inbox` (SQLite and Postgres).
+- **Company connector, remote MCP and isolated agent runs (Phase 4):**
+  - `devcontinuity connect --server <url>` stores the company URL and a personal **Connector** token in
+    `data/connector.json` (owner-only 0600 permissions) and makes the hook recorder (`scripts/hook.mjs`),
+    MCP log tools and OpenTelemetry exporters post to the company server with
+    `Authorization: Bearer <token>`. `devcontinuity disconnect --server` undoes it and points OTLP
+    exporters back to localhost. `--summaries` / `--full` set the user's capture preference and
+    `--private <patterns>` keeps private project paths on the machine.
+  - **Privacy controls** per company (Settings → Connector, admins) and per user: full transcripts
+    or summaries only; company summaries-only wins over user preferences. Secret redaction runs on
+    the machine before upload (hooks, MCP/connector forwarding) and again on the server. Private
+    project globs are filtered before sending. The server refuses raw transcripts when the company
+    policy is summaries-only. Connector ingest (hook, event, OTLP, batch) stores sessions/events/
+    summaries directly in Postgres, attributed to the token's user (`Session.userId`), redacted and
+    searchable with the existing search (`prisma` migration `20261215150000_connector_runs`).
+  - **Remote MCP over HTTP** at `/api/mcp` (streamable HTTP, official MCP TypeScript SDK v2 with
+    stateless legacy fallback), authenticated with personal API tokens and the user's permissions.
+    Tool logic moved to `src/server/mcp/tools.ts` and shared with the stdio server: search company
+    history and knowledge, list sessions/handoffs/tasks, `pick_up_task` and `post_task_result`
+    (department-scoped permissions), plus existing project context and log tools.
+  - **Server-side agent runs (server mode):** CLI executors (Claude Code, Codex, OpenCode and custom
+    agents via the existing configuration) run in an isolated ECS Fargate task per run instead of
+    on the web/worker host. The worker issues a run-scoped expiring token (`dcrun_…`, SHA-256 stored
+    on `Run`), starts a restricted task (`assignPublicIp: DISABLED`, dedicated security group), and
+    the container (`scripts/run-task.ts`) fetches its prompt, clones the company repository fresh,
+    runs the agent, and posts result/diff/log through `POST /api/runs/:id/report`; the token
+    expires immediately when the run ends. Department and global budgets are checked before launch;
+    the kill switch stops running tasks (`StopTask`) and expires their tokens. Terraform adds the
+    runner task definition, security group, IAM permissions, runner secret and app environment
+    variables (`DEVCONTINUITY_RUNNER_*`). In server mode the worker no longer scans the server's own
+    local agent folders; employee machines send their data with the connector. Personal mode still
+    runs agents locally and auto-syncs as before.
+- **People, sign-in and permissions (server mode, Phase 3):**
+  - `User`, `Membership` (per department, or company-wide, at Admin / Manager / Member / Viewer),
+    `UserSession` (hashed session ids, HttpOnly Secure SameSite=Lax cookie, 30-day expiry),
+    `ApiToken` (personal tokens, only SHA-256 stored, revocable and expiring, shown once) and
+    `MagicLinkToken` tables, plus `DecisionRequest.assigneeUserId` and
+    `AuditEvent.actorUserId`/`actorTokenId` (migration `20261215130000_people_auth`).
+  - Three ways to sign in, all ending in the same `User`: the load balancer's OIDC
+    (`x-amzn-oidc-data`, auto-create only for `DEVCONTINUITY_AUTO_JOIN=1`, allowed email domains or
+    admin emails; otherwise "ask an admin to invite you"), app-level OIDC with PKCE, state and
+    nonce checks via `openid-client` (`DEVCONTINUITY_OIDC_*`), and single-use 15-minute email magic
+    links (`DEVCONTINUITY_SMTP_*`, rate limited per email and per IP, same response whether or not
+    the email exists, via `nodemailer`). `DEVCONTINUITY_ADMIN_EMAILS` become admins on first
+    sign-in. Minimal `/signin` page plus "signed in as … / sign out" in the shell.
+  - One permission table (`src/server/auth/permissions.ts`) with four levels and department-scoped
+    and company-wide actions. Every API route declares its permission as the 4th tuple element
+    (a test fails if any route is missing one); the router enforces it centrally and resolves
+    department-scoped routes from the path or body. Routes with no declared action are refused in
+    server mode. Admin-only settings tabs and actions are hidden in the UI.
+  - **People admin** (server mode, company admins): Settings → People lists users, invites people
+    with memberships, changes levels, disables/enables accounts (sessions are deleted; the last
+    active admin cannot be removed).
+  - **Approver routing:** new decisions are assigned to the named approver, the role's linked
+    human (when a role is a human seat), a manager of the department, or else admins
+    (`assigneeUserId = null`). Only the assignee or a company admin may answer; non-admins only see
+    decisions assigned to them.
+  - **Personal API tokens** (Settings → API tokens) with kind user/connector/agent, expiry, last 4
+    characters for display and revocation. `DEVCONTINUITY_API_TOKEN` remains as the break-glass
+    admin token. Audit events record the acting user or token; any mutating API route without its
+    own audit entry gets one centrally.
+  - `GET /api/auth/methods`, `GET /api/auth/me`, `POST /api/auth/signout`, magic-link and OIDC
+    routes; `GET/POST/PATCH/DELETE /api/people…` and `/api/tokens…`.
+- **Server mode for companies** (`DEVCONTINUITY_MODE=server`), next to the unchanged personal mode:
+  Postgres instead of SQLite (`prisma/postgres/schema.prisma` is generated from
+  `prisma/schema.prisma` by `scripts/postgres-schema.mjs`; migrations in `prisma/postgres/migrations`;
+  full-text search with a GIN `tsvector` index), office files in S3 (`DEVCONTINUITY_S3_BUCKET`),
+  any number of web and worker copies (work items, planning orders and schedules are leased to one
+  worker; stalled leases are requeued), single sign-on through the AWS load balancer (OIDC) plus a
+  bearer token for API clients, and `GET /api/health`. See [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+- `Dockerfile.server` (one image for web and worker, non-root), `docker-compose.yml` (web, worker,
+  Postgres) and Terraform for AWS in `infra/aws` (ECS Fargate, RDS Postgres, S3, EFS, ALB with
+  ACM and OIDC, Secrets Manager, CloudWatch).
+- `npm run test:postgres` runs the server-mode tests against a real Postgres
+  (`DEVCONTINUITY_TEST_PG_URL`).
+- Migration `20261215120000_worker_claims`: `WorkItem` and `Order` get `claimedBy`/`claimedUntil`,
+  `Job` gets `updatedAt` (refreshed every minute while a job runs).
+
 - **Virtual Office** (`/office`, part of the optional AI organization module): a 2D top-down office
   (switchable to 3D, loaded on demand) where every desk is an AI employee — Office Manager,
   Accountant, Lead Generation, Content Writer, Designer, Video Editor, Ads Manager and File
@@ -35,6 +173,21 @@ All notable changes to DevContinuity are listed here. The format follows
   teammates"), so a chain such as Content Writer → Designer → Ads Manager builds on each step.
 
 ### Fixed
+
+- **Security review of the Company Edition (Phases 3–6):**
+  - Agent sessions are private in server mode: Members and Viewers see only their own sessions,
+    department Managers also see their department's people, company-wide Managers and Admins see
+    all. Applies to the session pages and API, search, Ask (threads now have an owner) and MCP.
+  - Sign-in accepts only verified emails (`email_verified`), for app-level OIDC and the load
+    balancer; `DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1` for single-tenant Entra ID.
+  - The return address after sign-in can no longer send people to another site (`/\host`).
+  - Email sign-in links are used only when the Sign in button is pressed (mail scanners no longer
+    use them up). The per-IP limit uses the address the load balancer saw.
+  - Slack and Teams webhook URLs must point at Slack or Microsoft hosts (no requests to internal
+    services).
+  - Routes that work on project folders or run test commands on this machine are off in server
+    mode, so a crafted project path cannot point them at the server's own disk.
+  - Two people answering the same decision at once: only the first answer counts.
 
 - Document tasks ignored the employee's agent and always used the API model; they now run on the chosen
   CLI agent in an empty scratch folder.

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Archive, ArrowRightLeft, BarChart3, Bot, Building, DollarSign, FileDiff, Home, Inbox, Languages, Library, ListChecks, Menu, MessagesSquare, Moon, Network, Radio, Search, Send, Settings, Store, Sun, X } from 'lucide-react';
+import { Archive, ArrowRightLeft, BarChart3, Bot, Building, DollarSign, FileDiff, Home, Inbox, Languages, Library, ListChecks, LogOut, Menu, MessagesSquare, Moon, Network, Radio, Search, Send, Settings, Sparkles, Store, Sun, UserRound, X } from 'lucide-react';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Dict, Lang } from '@/lib/i18n';
 import { KillSwitch, NotificationBell } from './common';
@@ -12,17 +13,22 @@ export type Theme = 'dark' | 'light';
 type Key = keyof Dict;
 /** A page inside a destination; shown as a section tab when the destination has more than one. */
 type Sub = { href: string; key: Key; exact?: boolean };
-type Dest = { key: Key; icon: typeof Home; pages: Sub[] };
+type Dest = { key: Key; icon: typeof Home; pages: Sub[]; badge?: number };
+type ShellAuth = { label: string; name?: string; email?: string; isAdmin: boolean; breakglass?: boolean } | null;
+type ShellPerms = { admin: boolean; people: boolean; org: boolean; costs: boolean; audit: boolean; tokens: boolean; write: boolean } | null;
+type NavOpts = { aiOrg: boolean; server: boolean; canSetup: boolean; inboxCount: number };
 type Group = { key: Key; items: Dest[] };
 
 const one = (href: string, key: Key, exact?: boolean): Sub[] => [{ href, key, exact }];
 
 /** The information architecture from docs/design/ux-audit.md §1: six groups, at most 17 destinations. Old URLs stay; they are tabs of a destination. */
-function buildNav(aiOrg: boolean): Group[] {
+function buildNav({ aiOrg, server, canSetup, inboxCount }: NavOpts): Group[] {
+  // Server mode adds the personal inbox (tasks, reviews, mentions) in front of the organization's decisions.
+  const inboxPages: Sub[] = [...(server ? [{ href: '/inbox', key: 'navInbox' as Key }] : []), ...(aiOrg ? [{ href: '/owner/decisions', key: (server ? 'decisions' : 'navInbox') as Key }] : [])];
   const g: Group[] = [
     { key: 'navHome', items: [
       { key: 'navHome', icon: Home, pages: aiOrg ? [{ href: '/', key: 'dashboard', exact: true }, { href: '/owner', key: 'owner', exact: true }] : one('/', 'dashboard', true) },
-      ...(aiOrg ? [{ key: 'navInbox' as Key, icon: Inbox, pages: one('/owner/decisions', 'navInbox') }] : []),
+      ...(inboxPages.length ? [{ key: 'navInbox' as Key, icon: Inbox, pages: inboxPages, badge: inboxCount }] : []),
     ] },
     { key: 'navWork', items: [
       { key: 'sessions', icon: MessagesSquare, pages: [{ href: '/sessions', key: 'sessions' }, { href: '/timeline', key: 'timeline' }, { href: '/projects', key: 'projects' }] },
@@ -51,6 +57,7 @@ function buildNav(aiOrg: boolean): Group[] {
     ] },
     { key: 'navAdmin', items: [
       { key: 'navSettings', icon: Settings, pages: [{ href: '/settings', key: 'settings' }, { href: '/backups', key: 'backups' }, ...(aiOrg ? [] : [{ href: '/schedules', key: 'schedules' as Key }])] },
+      ...(canSetup ? [{ key: 'setup' as Key, icon: Sparkles, pages: one('/setup', 'setup') }] : []),
     ] },
   );
   return g;
@@ -64,8 +71,8 @@ function findActive(nav: Group[], path: string) {
   return best;
 }
 
-export function Shell({ t, lang, theme, aiOrg, demo = false, children }: { t: Dict; lang: Lang; theme: Theme; aiOrg: boolean; demo?: boolean; children: ReactNode }) {
-  const nav = buildNav(aiOrg);
+export function Shell({ t, lang, theme, aiOrg, demo = false, auth = null, perms = null, server = false, inboxCount = 0, companyName = '', children }: { t: Dict; lang: Lang; theme: Theme; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; server?: boolean; inboxCount?: number; companyName?: string; children: ReactNode }) {
+  const nav = buildNav({ aiOrg, server, canSetup: !server || !!perms?.admin, inboxCount });
   const pathname = usePathname();
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -89,6 +96,17 @@ export function Shell({ t, lang, theme, aiOrg, demo = false, children }: { t: Di
     document.documentElement.classList.add(th);
     router.refresh();
   };
+  const signOut = async () => {
+    try {
+      await api('auth/signout', { method: 'POST' });
+    } catch {
+      /* already signed out */
+    }
+    router.replace('/signin');
+    router.refresh();
+  };
+  // The sign-in page has no sidebar or navigation; it renders its own centered card.
+  if (pathname === '/signin') return <div className="min-h-screen">{children}</div>;
 
   const brand = (
     <Link href="/" className="flex min-w-0 items-center gap-2.5">
@@ -97,7 +115,7 @@ export function Shell({ t, lang, theme, aiOrg, demo = false, children }: { t: Di
       </div>
       <div className="min-w-0">
         <div className="text-sm font-semibold text-foreground">DevContinuity</div>
-        <div className="truncate text-xs leading-tight text-subtle">{t.appTagline}</div>
+        <div className="truncate text-xs leading-tight text-subtle" title={companyName || t.appTagline}>{companyName || t.appTagline}</div>
       </div>
     </Link>
   );
@@ -113,7 +131,8 @@ export function Shell({ t, lang, theme, aiOrg, demo = false, children }: { t: Di
             return (
               <Link key={d.key} href={d.pages[0].href} onClick={() => setOpen(false)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors lg:min-h-9', on ? 'bg-primary-soft font-medium text-foreground' : 'text-fg-secondary hover:bg-surface-hover hover:text-foreground')}>
                 <Icon className={cn('size-4 shrink-0', on ? 'text-primary-text' : 'text-muted-foreground')} />
-                {t[d.key]}
+                <span className="min-w-0 flex-1 truncate">{t[d.key]}</span>
+                {!!d.badge && <span className="rounded-full bg-warning-soft px-1.5 text-xs font-semibold tabular-nums text-warning">{d.badge}</span>}
               </Link>
             );
           })}
@@ -185,7 +204,20 @@ export function Shell({ t, lang, theme, aiOrg, demo = false, children }: { t: Di
             <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={t.searchPlaceholder} aria-label={t.search} className="h-11 w-full rounded-lg border border-control bg-card ps-9 pe-3 text-sm text-foreground outline-none placeholder:text-subtle focus:border-primary lg:h-9" />
           </form>
           <NotificationBell />
-          {aiOrg && <KillSwitch />}
+          {aiOrg && (!perms || perms.org) && <KillSwitch />}
+          {auth && (
+            <div className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex">
+              <UserRound className="size-4 shrink-0" />
+              <span className="max-w-44 truncate" title={auth.email ?? auth.label}>
+                {t.signedInAs.replace('{name}', auth.name || auth.email || auth.label)}
+              </span>
+              {!auth.breakglass && (
+                <button type="button" onClick={() => void signOut()} className={iconBtn} title={t.signOut} aria-label={t.signOut}>
+                  <LogOut className="size-4" />
+                </button>
+              )}
+            </div>
+          )}
           <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={iconBtn} title={theme === 'dark' ? t.themeLight : t.themeDark} aria-label={theme === 'dark' ? t.themeLight : t.themeDark}>
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>

@@ -90,6 +90,8 @@ model Session {
   archivePath           String?
   providerMeta          String?
   importedAt            DateTime  @default(now())
+  /// Server mode: the user who sent this session through the company connector (null for local imports).
+  userId                String?
 
   project Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
   events  Event[]
@@ -100,6 +102,7 @@ model Session {
   @@index([projectId, endedAt])
   @@index([agent, externalId])
   @@index([endedAt])
+  @@index([userId, endedAt])
 }
 
 model Event {
@@ -251,6 +254,8 @@ model Job {
   createdAt  DateTime  @default(now())
   startedAt  DateTime?
   finishedAt DateTime?
+  /// Bumped while the job runs, so a crashed process's jobs can be told apart from live ones (server mode).
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   @@index([createdAt])
 }
@@ -345,22 +350,27 @@ model ChatThread {
   projectId String?
   /// Virtual Office: the employee this thread belongs to ('team' = team chat, 'meeting' = meeting room).
   roleKey   String?
+  /// Server mode: the person who started an Ask thread (private to them, their managers and admins).
+  userId    String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   messages  ChatMessage[]
 
   @@index([roleKey])
+  @@index([userId])
 }
 
 model ChatMessage {
-  id        String     @id @default(cuid())
-  threadId  String
-  role      String
-  content   String
-  sources   String?
-  model     String?
-  createdAt DateTime   @default(now())
-  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  id           String     @id @default(cuid())
+  threadId     String
+  role         String
+  content      String
+  sources      String?
+  model        String?
+  /// In server mode: the signed-in person who wrote a "user" message (humans share threads with agents).
+  authorUserId String?
+  createdAt    DateTime   @default(now())
+  thread       ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
 }
@@ -393,6 +403,7 @@ model Department {
   updatedAt   DateTime @updatedAt
   roles       Role[]
   workItems   WorkItem[]
+  memberships Membership[]
 }
 
 model Role {
@@ -403,6 +414,10 @@ model Role {
   titleAr         String
   /// ceo | head | worker
   level           String
+  /// agent | human: a human seat is filled by a person (userId) and waits for them in the inbox.
+  kind            String     @default("agent")
+  /// The person filling a human seat (User.id), null for agents.
+  userId          String?
   reportsToKey    String?
   /// api | claude-code | codex | opencode
   executor        String     @default("api")
@@ -418,6 +433,8 @@ model Role {
   updatedAt       DateTime   @updatedAt
   department      Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   runs            Run[]
+
+  @@index([userId])
 }
 
 model Order {
@@ -433,6 +450,9 @@ model Order {
   plan        String?
   error       String?
   costUsd     Float      @default(0)
+  /// Worker that is planning this order and until when its lease holds (several workers in server mode).
+  claimedBy    String?
+  claimedUntil DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   workItems   WorkItem[]
@@ -451,6 +471,8 @@ model WorkItem {
   type           String      @default("document")
   /// Executor override for this item (compare runs); null = the role's executor
   executor       String?
+  /// Server mode: optional person this item is assigned to (MCP / inbox work).
+  assigneeUserId String?
   title          String
   description    String?
   acceptance     String?
@@ -465,6 +487,9 @@ model WorkItem {
   branch         String?
   baseRef        String?
   costUsd        Float       @default(0)
+  /// Worker that runs this item and until when its lease holds (several workers in server mode).
+  claimedBy      String?
+  claimedUntil   DateTime?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   order          Order?      @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -473,24 +498,32 @@ model WorkItem {
 
   @@index([status])
   @@index([orderId])
+  @@index([assigneeUserId, status])
 }
 
 model Run {
-  id         String    @id @default(cuid())
-  workItemId String?
-  roleId     String?
+  id             String    @id @default(cuid())
+  workItemId     String?
+  roleId         String?
   /// work | review | qa | security | plan | summary
-  purpose    String
-  executor   String
-  status     String    @default("running")
-  log        String?
-  output     String?
-  error      String?
-  costUsd    Float     @default(0)
-  startedAt  DateTime  @default(now())
-  finishedAt DateTime?
-  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  role       Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  purpose        String
+  executor       String
+  status         String    @default("running")
+  log            String?
+  output         String?
+  error          String?
+  costUsd        Float     @default(0)
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  /// Server-side runs: SHA-256 of the run-scoped token (falls back to the token's expiry when the run ends).
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  /// ECS task ARN when the run was started in an isolated container.
+  taskArn        String?
+  /// JSON result posted by the remote runner through /api/runs/:id/report.
+  report         String?
+  workItem       WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  role           Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([workItemId])
@@ -514,10 +547,13 @@ model DecisionRequest {
   status         String    @default("pending")
   answer         String?
   comment        String?
+  /// Server mode: the person who should answer (null = any company admin). Routing lives in approvers.ts.
+  assigneeUserId String?
   createdAt      DateTime  @default(now())
   answeredAt     DateTime?
 
   @@index([status, createdAt])
+  @@index([assigneeUserId, status])
 }
 
 model Report {
@@ -535,14 +571,17 @@ model Report {
 }
 
 model AuditEvent {
-  id     Int      @id @default(autoincrement())
-  at     DateTime @default(now())
-  actor  String
-  action String
-  target String?
-  detail String?
+  id           Int      @id @default(autoincrement())
+  at           DateTime @default(now())
+  actor        String
+  actorUserId  String?
+  actorTokenId String?
+  action       String
+  target       String?
+  detail       String?
 
   @@index([at])
+  @@index([actorUserId])
 }
 
 model Notification {
@@ -583,4 +622,133 @@ model PromptTemplate {
   uses      Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ======================= Company edition: people, sign-in, permissions =======================
+
+model User {
+  id          String    @id @default(cuid())
+  /// Always stored lower-case.
+  email       String    @unique
+  name        String
+  /// active | disabled
+  status      String    @default("active")
+  isAdmin     Boolean   @default(false)
+  /// null = inherit the company capture policy; summaries | full overrides it (a company summaries policy wins).
+  captureMode String?
+  createdAt   DateTime  @default(now())
+  lastSeenAt  DateTime?
+
+  memberships Membership[]
+  sessions    UserSession[]
+  apiTokens   ApiToken[]
+
+  @@index([status])
+}
+
+model Membership {
+  id           String   @id @default(cuid())
+  userId       String
+  /// null = company-wide membership (applies to every department).
+  departmentId String?
+  /// admin | manager | member | viewer
+  level        String   @default("member")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([departmentId])
+}
+
+model UserSession {
+  /// SHA-256 of the random session cookie value.
+  id         String   @id
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  userAgent  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  /// user | connector | agent
+  kind       String    @default("user")
+  /// SHA-256 of the 32-byte random token.
+  tokenHash  String    @unique
+  /// Last 4 characters, for display only.
+  last4      String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+model MagicLinkToken {
+  id        String    @id @default(cuid())
+  /// SHA-256 of the token sent by email.
+  tokenHash String    @unique
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+model RateLimitBucket {
+  /// Namespaced key, for example "magic:email:dana@example.com".
+  key         String   @id
+  windowStart DateTime
+  count       Int
+  updatedAt   DateTime @updatedAt
+}
+
+// ======================= Phase 5: humans and agents together =======================
+
+model InboxMention {
+  id        String    @id @default(cuid())
+  userId    String
+  threadId  String?
+  messageId String?
+  snippet   String?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([userId, readAt])
+}
+
+model OutboundNotification {
+  id            String    @id @default(cuid())
+  /// slack | teams | email
+  channel       String
+  /// "company" or the recipient User.id
+  recipient     String
+  /// Redacted JSON payload (never contains webhook URLs or secrets).
+  payload       String
+  /// pending | sending | sent | failed
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt])
 }

@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and fill in. Do not commit terraform.tfvars (it holds the OIDC client secret).
+region             = "eu-west-1"
+vpc_id             = "vpc-0123456789abcdef0"
+public_subnet_ids  = ["subnet-aaa", "subnet-bbb"]
+private_subnet_ids = ["subnet-ccc", "subnet-ddd"]
+
+domain_name     = "ai.example.com"
+certificate_arn = "arn:aws:acm:eu-west-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+
+# Microsoft Entra ID example (replace <tenant>). Okta: https://<org>.okta.com/oauth2/default/v1/...
+oidc_issuer                 = "https://login.microsoftonline.com/<tenant>/v2.0"
+oidc_authorization_endpoint = "https://login.microsoftonline.com/<tenant>/oauth2/v2.0/authorize"
+oidc_token_endpoint         = "https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token"
+oidc_user_info_endpoint     = "https://graph.microsoft.com/oidc/userinfo"
+oidc_client_id              = "00000000-0000-0000-0000-000000000000"
+oidc_client_secret          = "set-me"

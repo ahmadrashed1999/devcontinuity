@@ -19,6 +19,7 @@ export async function getFeatures(): Promise<Features> {
 export async function setFeatures(patch: Partial<Features>): Promise<Features> {
   const next = { ...(await getFeatures()), ...Object.fromEntries(Object.entries(patch).filter(([k, v]) => k in DEFAULTS && typeof v === 'boolean')) };
   await setSetting('features', next);
+  cache = undefined;
   return next;
 }
 

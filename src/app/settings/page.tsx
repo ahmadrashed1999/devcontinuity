@@ -7,6 +7,11 @@ import { getT, pageTitle } from '@/lib/server-i18n';
 import { FeaturesSettings } from '@/components/dc/live-ui';
 import { FallbackAgentSetting } from '@/components/dc/limit-handoff';
 import { aiOrgEnabled } from '@/server/features';
+import { getPageAuth } from '@/server/auth/page-auth';
+import { PeopleSettings } from '@/components/dc/people-settings';
+import { ApiTokensSettings } from '@/components/dc/tokens-settings';
+import { ConnectorSettings } from '@/components/dc/connector-settings';
+import { NotifySettings } from '@/components/dc/notify-settings';
 
 export const generateMetadata = pageTitle('settings');
 
@@ -16,13 +21,29 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
   await ensureDb();
   const { t } = await getT();
   const sp = await searchParams;
-  const tab = typeof sp.tab === 'string' ? sp.tab : 'general';
+  const requested = typeof sp.tab === 'string' ? sp.tab : 'general';
   const aiOrg = await aiOrgEnabled();
   const projects = await prisma().project.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } });
+  const pageAuth = await getPageAuth();
+  const isServer = pageAuth.mode === 'server';
+  const perms = pageAuth.permissions;
+  // In server mode hide tabs whose API actions the signed-in person may not perform.
+  const admin = !isServer || perms.admin;
+  const personal = [
+    ...(admin ? [{ id: 'general', label: t.stGeneral }, { id: 'agents', label: t.stAgents }, { id: 'remote', label: t.stRemote }] : []),
+    ...(isServer ? [{ id: 'tokens', label: t.tokens }, { id: 'connector', label: t.connector }, { id: 'notify', label: t.notifications }] : []),
+  ];
+  const workspace = [
+    ...(admin ? [{ id: 'ai', label: t.stAi }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : [])] : []),
+    ...(isServer && perms.people ? [{ id: 'people', label: t.people }] : []),
+    { id: 'security', label: t.stSecurity },
+  ];
+  const tabs = [...personal.map((x, i) => (i === 0 ? { ...x, group: t.stPersonal } : x)), ...workspace.map((x, i) => (i === 0 ? { ...x, group: t.stWorkspace } : x))];
+  const tab = tabs.some((x) => x.id === requested) ? requested : tabs[0]?.id ?? 'security';
   return (
     <div className="space-y-6">
       <PageHeader title={t.settings} />
-      <Tabs base="/settings" active={tab} tabs={[{ id: 'general', label: t.stGeneral, group: t.stPersonal }, { id: 'agents', label: t.stAgents }, { id: 'remote', label: t.stRemote }, { id: 'ai', label: t.stAi, group: t.stWorkspace }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : []), { id: 'security', label: t.stSecurity }]} />
+      <Tabs base="/settings" active={tab} tabs={tabs} />
       {tab === 'ai' && <ProvidersSettings projects={projects} />}
       {tab === 'general' && <SettingsForm />}
       {tab === 'agents' && (
@@ -34,6 +55,10 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
       {tab === 'features' && <FeaturesSettings />}
       {tab === 'org' && <AdvancedSettings />}
       {tab === 'remote' && <RemoteSettings />}
+      {tab === 'tokens' && <ApiTokensSettings />}
+      {tab === 'connector' && <ConnectorSettings />}
+      {tab === 'notify' && <NotifySettings />}
+      {tab === 'people' && <PeopleSettings />}
       {tab === 'security' && (
         <Panel title={t.stSecurityTitle}>
           <KV items={[

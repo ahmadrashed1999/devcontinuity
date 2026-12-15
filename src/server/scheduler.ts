@@ -82,7 +82,9 @@ export async function schedulerTick(log: (m: string) => void = () => {}) {
       continue;
     }
     if (s.nextRunAt > now) continue;
-    await db.schedule.update({ where: { id: s.id }, data: { lastRunAt: now, nextRunAt: nextRun(timing, now) } });
+    // Compare-and-set on nextRunAt: when several workers share the database, only one runs each due schedule.
+    const won = await db.schedule.updateMany({ where: { id: s.id, nextRunAt: s.nextRunAt }, data: { lastRunAt: now, nextRunAt: nextRun(timing, now) } });
+    if (won.count !== 1) continue;
     log(`schedule: ${s.name}`);
     try {
       const result = await runScheduleAction(s.action, parseJson<Record<string, unknown>>(s.payload, {}));

@@ -212,10 +212,11 @@ export function AdvancedSettings() {
     <section className="rounded-xl border border-border bg-card p-5">
       <h2 className="mb-3 font-semibold text-foreground">{t.setOrgLimits}</h2>
       <div className="grid gap-4 md:grid-cols-4">
-        {num('orgMaxConcurrent', t.setOrgConcurrent, '1–6')}
+        {num('orgMaxConcurrent', t.setOrgConcurrent, '1-6')}
         {num('taskCostCapUsd', t.setOrgCostCap, t.setOrgCostCapHelp)}
         {num('agentMaxSteps', t.setOrgSteps, t.setOrgStepsHelp)}
         {num('maxRework', t.setOrgRework, t.setOrgReworkHelp)}
+        {num('officeTwoDThreshold', t.setOrgTwoD, t.setOrgTwoDHelp)}
       </div>
       <div className="mt-3 space-y-1 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={!!d.digestUseAi} onChange={(e) => setD({ ...d, digestUseAi: e.target.checked })} /> {t.setDigestAi}</label>

@@ -1,6 +1,8 @@
 # Using DevContinuity
 
 This guide takes you from a fresh install to a working, cross-agent log in about ten minutes.
+It covers personal mode on your own machine. To run DevContinuity as a shared company server,
+see [DEPLOY-AWS.md](DEPLOY-AWS.md).
 
 ## 1. Install and start
 
@@ -137,6 +139,86 @@ Open **http://localhost:3210/office**.
 
 Employee files live in `data/office/<employee>/`. Deleting the office department or the module
 never deletes those files.
+
+## Company server (server mode)
+
+Personal mode has no sign-in screen: one local owner. In server mode (`DEVCONTINUITY_MODE=server`)
+each person signs in as themselves (load balancer OIDC, app-level OIDC or an email magic link) and
+gets a role per department: Viewer, Member, Manager or Admin. Company admins manage people in
+**Settings → People** (invite, change access levels, disable accounts). Everyone can create and
+revoke personal API tokens in **Settings → API tokens**; `DEVCONTINUITY_API_TOKEN` stays as a
+break-glass admin token for emergencies. Agent sessions (transcripts), search, Ask and the MCP
+history tools are private: Members and Viewers see their own sessions, a department Manager also
+sees the sessions of people in that department, and company-wide Managers and Admins see all.
+Project-folder tools (docs, rules, test commands, drop-in hand-offs) only work in personal mode,
+because a company server must not touch its own disk on a user's request. Decisions are routed to the department manager (or the
+assigned approver, or admins). See [DEPLOY-AWS.md](DEPLOY-AWS.md) for setup and environment
+variables.
+
+## Humans and agents together (server mode)
+
+A Virtual Office seat can be an AI agent or a person. In the office **Hire** panel choose *Person*
+and link an active user; their desk shows a human marker and live presence (online/away). Tasks
+assigned to a human seat wait for that person instead of calling a model, and a human reviewer
+approves or requests changes from their inbox; the workflow then continues to QA, security and
+owner review. Shared chat threads show who wrote each message; writing to a human seat delivers
+the message to their inbox, and the person replies in the same thread.
+
+**Inbox** in the sidebar lists your assigned decisions, reviews waiting for you, tasks assigned
+to you and mentions (`@email`, `@name`). Counts appear as a badge. Reviewers can approve or request
+changes; assignees submit a result. Company admins and the assigned person can act on a task.
+
+**Settings → Notifications** configures company Slack and Microsoft Teams webhooks (admins) and
+each person's own Slack/Teams webhooks and email preference. Webhook URLs are encrypted in the
+vault and never shown again. Deliveries are queued and retried by the worker; email uses the same
+SMTP settings as sign-in. People can opt in to email notifications for tasks, reviews and mentions.
+
+The Virtual Office shows one floor per department (choose the department above the floor), search
+jumps to a desk, and large teams start on the 2D floor by default. Configure the seat threshold in
+**Settings → Organization limits** (`officeTwoDThreshold`, default 30) or with
+`DEVCONTINUITY_OFFICE_2D_THRESHOLD`. Presence timeout defaults to 5 minutes and can be changed with
+`DEVCONTINUITY_PRESENCE_TIMEOUT_MS`.
+
+## Easy configuration (Setup page)
+
+Open **Setup** in the sidebar (or `/setup`). In server mode it is available to company admins; in
+personal mode the same wizard configures the local owner workspace.
+
+- **Setup wizard:** five steps — company name, sign-in method, AI providers, organization template
+  and inviting people. The company name appears in the sidebar. The selected sign-in method
+  (AWS ALB, app-level OIDC or email magic links) must be configured in the environment and is the
+  method offered on the sign-in page. The template step can turn on the AI organization module;
+  the invite step imports people from CSV.
+- **Organization templates:** Software company, Agency and E-commerce create ready-made
+  departments and roles in one step. Existing keys are skipped, so applying a template never
+  overwrites your edits.
+- **Role catalog:** readable ready-made roles (Accountant, QA Engineer, Recruiter, …) can be added
+  to any department from the Setup page or the Organization page.
+- **CSV people import:** Settings → People (server mode) and the wizard accept a CSV with columns
+  `name, email, department, title, manager` (`manager` is an email or name). Preview shows
+  row-level errors; importing creates missing departments, accounts, department memberships and
+  human seats with reporting lines. Existing users are linked instead of duplicated.
+- **Configuration file (YAML):** export the whole organization as versioned YAML to keep in Git.
+  Paste or upload a file, click **Preview changes** to see a field-level diff (creates, updates,
+  removals for custom agents, unchanged count and warnings), then **Apply changes**. Applying
+  requires the preview hash, refuses stale previews, and is upsert-based: departments, people and
+  roles missing from the file are left unchanged. Supported sections: `company` (name, AI budget,
+  policies), `departments` (with budgets), `people` (memberships), `agents` (custom agents),
+  `roles` (executor, model route, instructions/rules, autonomy, allowed commands, reporting).
+- **Company policies:** limit which agent executors roles may use, set the maximum autonomy level
+  (roles above it are lowered immediately and cannot exceed it), edit department budgets and turn
+  on per-department kill switches. A paused department keeps its queued tasks; running work is
+  stopped back to the queue and isolated ECS runs for that department are stopped.
+
+## Connecting a machine to a company server
+
+With server mode, create a personal API token of kind **Connector** in **Settings → API tokens**
+and run `devcontinuity connect --server https://ai.company.com --token <token>` on the employee
+machine. Hooks, MCP logs and OpenTelemetry exporters then post to the company server (attributed to
+that user) instead of localhost. Add `--summaries` to send summaries only, or
+`--private "**/my-private-project/**"` so matching folders never leave the machine. `devcontinuity
+disconnect --server` removes it. The privacy policy is managed in **Settings → Connector**; agents
+can also use the remote MCP endpoint `https://ai.company.com/api/mcp` with the same personal token.
 
 ## Troubleshooting
 

@@ -1,10 +1,33 @@
+import { getRequestContext } from './auth/context';
 import { getSetting, prisma } from './db';
+import { enqueueNotification } from './notify/outbound';
 import { redactSecrets } from './security/redact';
 
-/** Append-only audit trail. The UI can read it but has no way to edit or delete entries. */
+/**
+ * Append-only audit trail. The UI can read it but has no way to edit or delete entries.
+ * In server mode the acting user or API token from the request context is recorded in
+ * actorUserId/actorTokenId (actor text = their email / break-glass). Personal mode keeps the
+ * plain actor text ("owner") with null ids.
+ */
 export async function audit(actor: string, action: string, target?: string | null, detail?: unknown): Promise<void> {
+  const ctx = getRequestContext();
+  let actorText = actor;
+  let actorUserId: string | null = null;
+  let actorTokenId: string | null = null;
+  if (ctx?.actor) {
+    ctx.audited = true;
+    if (ctx.actor.kind === 'user') {
+      actorText = ctx.actor.email ?? ctx.actor.label;
+      actorUserId = ctx.actor.userId ?? null;
+      actorTokenId = ctx.actor.tokenId ?? null;
+    } else if (ctx.actor.kind === 'breakglass') {
+      actorText = 'break-glass';
+    } else if (ctx.actor.kind === 'run') {
+      actorText = ctx.actor.label;
+    }
+  }
   await prisma()
-    .auditEvent.create({ data: { actor, action, target: target ?? null, detail: detail === undefined ? null : redactSecrets(JSON.stringify(detail)).slice(0, 8000) } })
+    .auditEvent.create({ data: { actor: actorText, actorUserId, actorTokenId, action, target: target ?? null, detail: detail === undefined ? null : redactSecrets(JSON.stringify(detail)).slice(0, 8000) } })
     .catch(() => undefined);
 }
 
@@ -16,6 +39,7 @@ export async function notify(level: NotifyLevel, title: string, body?: string, l
   try {
     if (dedupeKey) await prisma().notification.upsert({ where: { dedupeKey }, create: { ...data, dedupeKey }, update: {} });
     else await prisma().notification.create({ data });
+    await enqueueNotification({ level, title, body: data.body, link });
   } catch {
     /* notifications must never break the caller */
   }

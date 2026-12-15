@@ -30,13 +30,13 @@ export default async function InboxPage({ searchParams }: PageProps<'/owner/deci
   );
   return (
     <div className="space-y-4">
-      <PageHeader title={t.navInbox} subtitle={t.inboxSubtitle} />
+      <PageHeader title={t.navInbox} subtitle={t.decInboxSubtitle} />
       <nav aria-label={t.navInbox} className="flex flex-wrap gap-2">
         {chip('all', t.inboxWaiting)}
-        {chip('review', t.inboxReviews)}
+        {chip('review', t.decInboxReviews)}
         {chip('answered', t.inboxHistory)}
       </nav>
-      {rows.length === 0 && <Empty>{view === 'answered' ? t.inboxEmptyHistory : view === 'review' ? t.inboxEmptyReviews : t.inboxEmpty}</Empty>}
+      {rows.length === 0 && <Empty>{view === 'answered' ? t.inboxEmptyHistory : view === 'review' ? t.inboxEmptyReviews : t.decInboxEmpty}</Empty>}
       {rows.map((d) => <DecisionCard key={d.id} d={{ ...d, createdAt: d.createdAt.toISOString() } as unknown as Decision} showWork={REVIEW_KINDS.includes(d.kind)} />)}
     </div>
   );

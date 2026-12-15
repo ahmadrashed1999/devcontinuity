@@ -10,11 +10,13 @@
 import './_env';
 import fs from 'node:fs';
 import path from 'node:path';
-import { dataPath, ensureDir } from '../src/server/config';
+import { dataPath, ensureDir, serverMode } from '../src/server/config';
 import { disconnectDb, ensureDb, prisma, setSetting } from '../src/server/db';
 import { aiOrgEnabled } from '../src/server/features';
+import { isLocked, withLock } from '../src/server/lock';
 import { abortAll, activeCount, tick } from '../src/modules/org/server/engine';
 import { schedulerTick } from '../src/server/scheduler';
+import { processOutboundNotifications } from '../src/server/notify/outbound';
 import { seedOrg } from '../src/modules/org/server/seed';
 import { AutoSync } from '../src/server/sync/watcher';
 
@@ -33,26 +35,44 @@ function log(m: string) {
 async function main() {
   await ensureDb();
   if (await aiOrgEnabled()) {
-    const seeded = await seedOrg();
-    log(`orchestrator started (pid ${process.pid}); AI organization on: ${seeded.departments} department(s), ${seeded.roles} role(s)`);
+    // Several workers may start together (server mode): one seeds, the others skip.
+    const seeded = await withLock('seed-org', 5 * 60_000, () => seedOrg());
+    if (isLocked(seeded)) log(`orchestrator started (pid ${process.pid}); AI organization on (another worker is seeding it)`);
+    else log(`orchestrator started (pid ${process.pid}); AI organization on: ${seeded.departments} department(s), ${seeded.roles} role(s)`);
   } else log(`orchestrator started (pid ${process.pid}); AI organization off (Settings → Features)`);
-  // Work that was mid-flight when the service stopped goes back to the queue.
-  await prisma().workItem.updateMany({ where: { status: { in: ['running', 'head_review', 'qa', 'security_review', 'changes_requested'] } }, data: { status: 'queued' } });
-  await prisma().run.updateMany({ where: { status: 'running' }, data: { status: 'cancelled', error: 'Orchestrator restarted.', finishedAt: new Date() } });
+  // Work that was mid-flight when the service stopped goes back to the queue. In server mode other
+  // workers may be running: there, each tick requeues only work whose worker's lease expired.
+  if (!serverMode()) {
+    await prisma().workItem.updateMany({ where: { status: { in: ['running', 'head_review', 'qa', 'security_review', 'changes_requested'] } }, data: { status: 'queued', claimedBy: null, claimedUntil: null } });
+    await prisma().order.updateMany({ where: { status: 'planning' }, data: { claimedBy: null, claimedUntil: null } });
+    await prisma().run.updateMany({ where: { status: 'running' }, data: { status: 'cancelled', error: 'Orchestrator restarted.', finishedAt: new Date() } });
+  }
 
   const sync = new AutoSync();
   sync.log = log;
-  await sync.start();
+  if (serverMode()) {
+    // Employees send their agent data with the company connector; the server never imports its own disk.
+    log('auto-sync off in server mode: employee machines send data with the company connector');
+  } else {
+    await sync.start();
+  }
 
   let stopping = false;
   const heartbeat = async () => setSetting('orchestrator', { pid: process.pid, at: new Date().toISOString(), active: activeCount() }).catch(() => undefined);
   await heartbeat();
+  const deliverNotifications = async () => {
+    const res = await withLock('outbound-notify', 25_000, () => processOutboundNotifications());
+    if (isLocked(res)) return;
+    if (res.sent || res.retried || res.failed) log(`notifications: ${res.sent} sent, ${res.retried} retrying, ${res.failed} failed`);
+  };
   const timers = [
     setInterval(() => void heartbeat(), 10_000),
     setInterval(() => void tick(log).catch((e) => log(`engine error: ${(e as Error).message}`)), 3_000),
     setInterval(() => void schedulerTick(log).catch((e) => log(`scheduler error: ${(e as Error).message}`)), 30_000),
+    setInterval(() => void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`)), 15_000),
   ];
   void schedulerTick(log);
+  void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`));
 
   const shutdown = async () => {
     if (stopping) return;

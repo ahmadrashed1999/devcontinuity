@@ -1,0 +1,40 @@
+# DevContinuity server mode (company edition): Postgres, optional S3, one image for web and worker.
+#
+#   docker build -f Dockerfile.server -t devcontinuity-server .
+#   docker compose up            # web + worker + Postgres on http://localhost:3210 (see docker-compose.yml)
+#
+# Web:    the default command (applies pending Postgres migrations, then serves on port 3210).
+# Worker: command ["node", "node_modules/tsx/dist/cli.mjs", "scripts/orchestrator.ts"] (run one or more copies).
+# Configuration is environment only; see docs/DEPLOY-AWS.md for every variable.
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends git openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+# --ignore-scripts: "prepare" would build for personal mode (SQLite client); this image builds below.
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY . .
+# The build loads the Prisma client but opens no database, so a placeholder URL is enough.
+ENV NEXT_TELEMETRY_DISABLED=1 DEVCONTINUITY_MODE=server DATABASE_URL=postgresql://build:build@localhost:5432/build DEVCONTINUITY_DATA_DIR=/tmp/build-data
+RUN node node_modules/prisma/build/index.js generate --schema prisma/postgres/schema.prisma \
+  && node node_modules/next/dist/bin/next build \
+  && npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
+  && rm -rf /tmp/build-data .next/cache
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+# git: code tasks run in git worktrees. tini: forwards SIGTERM so ECS stops tasks cleanly.
+RUN apt-get update && apt-get install -y --no-install-recommends git openssl ca-certificates tini && rm -rf /var/lib/apt/lists/* \
+  && useradd --create-home --uid 10001 devcontinuity && mkdir -p /data && chown devcontinuity /data
+COPY --from=build --chown=devcontinuity /app /app
+USER devcontinuity
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    DEVCONTINUITY_MODE=server \
+    DEVCONTINUITY_DATA_DIR=/data \
+    DEVCONTINUITY_PACKAGED=0 \
+    PORT=3210
+EXPOSE 3210
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD node -e "fetch('http://127.0.0.1:3210/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy --schema prisma/postgres/schema.prisma && exec node node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3210"]
