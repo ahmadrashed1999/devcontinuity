@@ -49,7 +49,12 @@ async function main() {
 
   const sync = new AutoSync();
   sync.log = log;
-  await sync.start();
+  if (serverMode()) {
+    // Employees send their agent data with the company connector; the server never imports its own disk.
+    log('auto-sync off in server mode: employee machines send data with the company connector');
+  } else {
+    await sync.start();
+  }
 
   let stopping = false;
   const heartbeat = async () => setSetting('orchestrator', { pid: process.pid, at: new Date().toISOString(), active: activeCount() }).catch(() => undefined);

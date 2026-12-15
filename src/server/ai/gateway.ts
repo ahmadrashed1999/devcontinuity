@@ -208,6 +208,17 @@ export function monthStart(d = new Date()): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
+/** Budget gate for server-side CLI runs (they call models outside the gateway). */
+export async function assertRunBudget(departmentId?: string | null): Promise<void> {
+  const b = await getBudget();
+  const spent = await spentThisMonth();
+  if (b.monthlyCapUsd > 0 && spent >= b.monthlyCapUsd) throw new AiError(`Monthly AI budget of $${b.monthlyCapUsd} reached ($${spent.toFixed(2)} spent). Raise it in Settings to continue.`, 402);
+  if (departmentId) {
+    const dept = await prisma().department.findUnique({ where: { id: departmentId } });
+    if (dept?.budgetUsd && (await spentThisMonth(dept.id)) >= dept.budgetUsd) throw new AiError(`The ${dept.name} department reached its monthly budget of $${dept.budgetUsd}.`, 402);
+  }
+}
+
 export async function spentThisMonth(departmentId?: string): Promise<number> {
   const agg = await prisma().usageRecord.aggregate({ where: { at: { gte: monthStart() }, departmentId: departmentId ?? undefined }, _sum: { costUsd: true } });
   return agg._sum.costUsd ?? 0;

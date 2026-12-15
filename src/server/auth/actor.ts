@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { apiToken, serverMode } from '../config';
 import { constantTimeEqual } from './crypto';
+import { RUN_TOKEN_PREFIX, resolveRunToken } from '../runs/tokens';
 import { SESSION_COOKIE, resolveSession } from './sessions';
 import { resolveApiToken } from './tokens';
 import { ensureUserFromIdentity, userActor } from './users';
@@ -33,6 +34,10 @@ export interface AuthInput {
 export async function authenticate(input: AuthInput): Promise<AuthResult> {
   const bearer = input.bearer?.trim();
   if (bearer) {
+    if (bearer.startsWith(RUN_TOKEN_PREFIX)) {
+      const runActor = await resolveRunToken(bearer);
+      return runActor ? { actor: runActor } : { actor: null, reason: 'invalid_token' };
+    }
     if (constantTimeEqual(bearer, apiToken())) return { actor: { kind: 'breakglass', isAdmin: true, label: 'break-glass', authSource: 'token' } };
     const resolved = await resolveApiToken(bearer);
     if (resolved) return { actor: userActor(resolved.user, { authSource: 'token', tokenId: resolved.tokenId, tokenKind: resolved.kind }) };
@@ -65,10 +70,11 @@ export function authFailureStatus(reason: AuthFailureReason | undefined): number
   return reason === 'not_invited' || reason === 'disabled' ? 403 : 401;
 }
 
-export async function resolveActorFromRequest(req: NextRequest): Promise<AuthResult> {
+export async function resolveActorFromRequest(req: NextRequest, opts: { pathToken?: string | null } = {}): Promise<AuthResult> {
   if (!serverMode()) return { actor: { kind: 'personal', isAdmin: true, label: 'owner' } };
   const auth = req.headers.get('authorization');
-  const bearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
+  const headerBearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
+  const bearer = headerBearer ?? opts.pathToken ?? undefined;
   return authenticate({
     bearer,
     sessionToken: req.cookies.get(SESSION_COOKIE)?.value,

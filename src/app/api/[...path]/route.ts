@@ -25,6 +25,9 @@ import { v2Routes } from '@/server/api/v2';
 import { liveRoutes } from '@/server/api/live';
 import { authRoutes } from '@/server/api/auth';
 import { peopleRoutes } from '@/server/api/people';
+import { connectorRoutes } from '@/server/api/connector';
+import { runRoutes } from '@/server/api/runs';
+import { mcpRoutes } from '@/server/api/mcp';
 import type { Handler, Route } from '@/server/api/routes';
 import { DEMO_MESSAGE, demoAllows, isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
@@ -396,7 +399,7 @@ const routes: Route[] = [
   }, { action: 'read' }],
 ];
 
-routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes);
+routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes, ...connectorRoutes, ...runRoutes, ...mcpRoutes);
 // Optional AI organization module: its routes only answer while the module is switched on.
 const ORG_HANDLERS = new Set<Handler>(orgRoutes.map((r) => r[2]));
 routes.push(...orgRoutes);
@@ -459,12 +462,13 @@ export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Prom
       return await found.h(req, found.m);
     }
 
+    const pathToken = segs.length >= 3 && (segs[0] === 'ingest' || segs[0] === 'otlp') && segs[1] === 't' ? decodeURIComponent(segs[2]) : undefined;
     let actor: Actor;
     if (rule.public) {
       const resolved = await resolveActorFromRequest(req);
       actor = resolved.actor ?? { kind: 'system', isAdmin: false, label: 'anonymous' };
     } else {
-      const resolved = await resolveActorFromRequest(req);
+      const resolved = await resolveActorFromRequest(req, { pathToken });
       if (!resolved.actor) return json({ error: authFailureMessage(resolved.reason) }, authFailureStatus(resolved.reason));
       actor = resolved.actor;
     }

@@ -4,6 +4,7 @@ import { getSetting, parseJson, prisma, setSetting } from '@/server/db';
 import { PathError } from '@/server/security/paths';
 import { validateCommand } from '@/server/verify/runner';
 import { abortAll, answerDecision, createCompare, createOrder } from './server/engine';
+import { stopActiveServerRuns } from '@/server/runs/runner';
 import { CLI_EXECUTORS, CUSTOM_PREFIX, EXECUTOR_PRESETS, cleanCustomExecutors, getCustomExecutors } from './server/executors';
 import { seedOrg } from './server/seed';
 import { officeRoutes } from './office-api';
@@ -172,7 +173,10 @@ export const orgRoutes: Route[] = [
   ['PUT', 'killswitch', async (req) => {
     const b = await body(req);
     await setSetting('killSwitch', b.on === true);
-    if (b.on === true) abortAll();
+    if (b.on === true) {
+      abortAll();
+      await stopActiveServerRuns('Kill switch').catch(() => 0);
+    }
     await audit('owner', b.on === true ? 'killswitch.on' : 'killswitch.off');
     return json({ on: b.on === true });
   }, { action: 'org' }],

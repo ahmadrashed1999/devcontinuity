@@ -1,9 +1,14 @@
 import type { NextRequest } from 'next/server';
 import { agentLabel } from '../adapters';
+import { currentActor } from '../auth/context';
+import { serverMode } from '../config';
+import { ingestConnectorRecord } from '../connector/ingest';
+import { getEffectiveCapturePolicy } from '../connector/policy';
+import { assertUploadAllowed } from '../connector/privacy';
 import { prisma } from '../db';
 import { Features, getFeatures, setFeatures } from '../features';
 import { applyConnect, CONNECT_AGENTS, ConnectAgent, connectionStatus, planConnect } from '../live/connect';
-import { ingestOtlpLogs } from '../live/otlp';
+import { ingestOtlpLogs, parseOtlpLogs } from '../live/otlp';
 import { appendLive, listLiveStreams, normalizeAgentId } from '../live/store';
 import type { Route } from './routes';
 
@@ -28,11 +33,24 @@ async function readJson(req: NextRequest): Promise<unknown> {
 
 const sessionOf = (p: Rec) => p.session_id ?? p.sessionId ?? p.conversation_id ?? p.trajectory_id ?? p.thread_id ?? p.session;
 
+async function activeCaptureMode(): Promise<'summaries' | 'full'> {
+  const actor = currentActor();
+  const policy = await getEffectiveCapturePolicy(actor?.kind === 'user' ? actor.userId : null);
+  return policy.effectiveMode;
+}
+
 /** OTLP/HTTP accepts logs; traces and metrics are acknowledged and dropped so exporters stay quiet. */
 const otlp: Handler = async (req) => {
   if (/protobuf/i.test(req.headers.get('content-type') ?? '')) return json({ error: 'DevContinuity accepts OTLP as JSON. Set OTEL_EXPORTER_OTLP_PROTOCOL=http/json (or otlpProtocol "http" for Gemini CLI).' }, 415);
   const body = (await readJson(req)) as Rec;
   if (Array.isArray(body?.resourceLogs)) {
+    if (serverMode()) {
+      const parsed = parseOtlpLogs(body);
+      const mode = await activeCaptureMode();
+      for (const r of parsed.records) assertUploadAllowed(mode, r.payload);
+      for (const r of parsed.records) await ingestConnectorRecord(currentActor(), { source: 'otlp', agent: r.agent, session: r.session, cwd: r.cwd, payload: r.payload });
+      return json({ partialSuccess: {}, stored: parsed.records.length });
+    }
     const r = ingestOtlpLogs(body);
     return json({ partialSuccess: {}, stored: r.stored });
   }
@@ -42,6 +60,10 @@ const otlp: Handler = async (req) => {
 const hook: Handler = async (req, m) => {
   const p = ((await readJson(req)) ?? {}) as Rec;
   const agent = normalizeAgentId(m[0] ?? req.nextUrl.searchParams.get('agent'));
+  if (serverMode()) {
+    const r = await ingestConnectorRecord(currentActor(), { source: 'hook', agent, session: String(sessionOf(p) ?? ''), cwd: typeof p.cwd === 'string' ? p.cwd : undefined, event: typeof p.hook_event_name === 'string' ? p.hook_event_name : undefined, payload: p });
+    return json({ ok: true, sessionId: r.sessionId, events: r.events });
+  }
   appendLive({ source: 'hook', agent, session: String(sessionOf(p) ?? ''), cwd: typeof p.cwd === 'string' ? p.cwd : undefined, payload: p });
   return json({ ok: true });
 };
@@ -52,8 +74,27 @@ const event: Handler = async (req) => {
   const agent = normalizeAgentId(b.agent);
   if (agent === 'unknown') return json({ error: 'Pass "agent" (for example "aider" or "my-tool").' }, 400);
   const list = Array.isArray(b.events) ? (b.events as Rec[]) : [b];
-  for (const e of list.slice(0, 1000)) appendLive({ source: 'api', agent, session: String(e.session ?? b.session ?? ''), cwd: typeof (e.cwd ?? b.cwd) === 'string' ? String(e.cwd ?? b.cwd) : undefined, payload: e });
-  return json({ ok: true, stored: Math.min(list.length, 1000) });
+  const limited = list.slice(0, 1000);
+  if (serverMode()) {
+    const mode = await activeCaptureMode();
+    for (const e of limited) assertUploadAllowed(mode, e);
+    let stored = 0;
+    for (const e of limited) {
+      const r = await ingestConnectorRecord(currentActor(), {
+        source: 'api',
+        agent,
+        session: String(e.session ?? b.session ?? e.session_id ?? b.session_id ?? ''),
+        cwd: typeof (e.cwd ?? b.cwd) === 'string' ? String(e.cwd ?? b.cwd) : undefined,
+        event: typeof e.kind === 'string' ? e.kind : undefined,
+        payload: e,
+      });
+      stored = Math.max(stored, 1);
+      void r;
+    }
+    return json({ ok: true, stored: limited.length });
+  }
+  for (const e of limited) appendLive({ source: 'api', agent, session: String(e.session ?? b.session ?? ''), cwd: typeof (e.cwd ?? b.cwd) === 'string' ? String(e.cwd ?? b.cwd) : undefined, payload: e });
+  return json({ ok: true, stored: limited.length });
 };
 
 function connectAgent(v: unknown): ConnectAgent {

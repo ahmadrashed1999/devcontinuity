@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /** Who is making the current request (server mode). Personal mode does not create a context. */
-export type ActorKind = 'personal' | 'breakglass' | 'user' | 'system';
+export type ActorKind = 'personal' | 'breakglass' | 'user' | 'system' | 'run';
 
 export interface ActorMembership {
   id?: string;
@@ -19,7 +19,10 @@ export interface Actor {
   name?: string;
   tokenId?: string;
   tokenKind?: string;
-  authSource?: 'session' | 'alb' | 'oidc' | 'magic' | 'token';
+  /** Run-scoped token actor details. */
+  runId?: string;
+  workItemId?: string | null;
+  authSource?: 'session' | 'alb' | 'oidc' | 'magic' | 'token' | 'run';
   sessionHash?: string;
   memberships?: ActorMembership[];
 }

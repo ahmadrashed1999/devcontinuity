@@ -174,8 +174,11 @@ async function serverProxy(req: NextRequest, host: string, hostname: string): Pr
     const bearer = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
     const sessionOk = sessionWellFormed(req.cookies.get(SESSION_COOKIE)?.value);
     const bearerOk = bearerWellFormed(bearer);
+    // Exporters that cannot send headers (Gemini CLI) carry the token in the path of ingest/otlp endpoints.
+    const pathToken = path.match(/^\/api\/(?:ingest|otlp)\/t\/([^/]+)(?:\/|$)/)?.[1];
+    const pathTokenOk = !!pathToken && bearerWellFormed(decodeURIComponent(pathToken));
     const tokenCookieOk = localDevBreakglass && same(req.cookies.get(COOKIE)?.value, token);
-    if (!signedIn && !sessionOk && !bearerOk && !tokenCookieOk) return NextResponse.json({ error: 'Unauthorized. Sign in, or send an API token.' }, { status: 401 });
+    if (!signedIn && !sessionOk && !bearerOk && !tokenCookieOk && !pathTokenOk) return NextResponse.json({ error: 'Unauthorized. Sign in, or send an API token.' }, { status: 401 });
     return NextResponse.next({ request: { headers } });
   }
   if (path === '/signin') return NextResponse.next({ request: { headers } });
