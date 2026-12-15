@@ -17,6 +17,9 @@ import { isLocked, withLock } from '../src/server/lock';
 import { abortAll, activeCount, tick } from '../src/modules/org/server/engine';
 import { schedulerTick } from '../src/server/scheduler';
 import { processOutboundNotifications } from '../src/server/notify/outbound';
+import { applyRetention } from '../src/server/retention';
+import { checkDepartmentBudgets } from '../src/server/costs';
+import { jsonLogs, logQueueDepth } from '../src/server/observability';
 import { seedOrg } from '../src/modules/org/server/seed';
 import { AutoSync } from '../src/server/sync/watcher';
 
@@ -65,13 +68,34 @@ async function main() {
     if (isLocked(res)) return;
     if (res.sent || res.retried || res.failed) log(`notifications: ${res.sent} sent, ${res.retried} retrying, ${res.failed} failed`);
   };
+  // Department budget alerts and data retention, once per worker fleet (lock), in bounded batches.
+  const housekeeping = async () => {
+    const res = await withLock('housekeeping', 10 * 60_000, async () => {
+      const alerts = await checkDepartmentBudgets();
+      return { alerts, retention: await applyRetention() };
+    });
+    if (isLocked(res)) return;
+    const r = res.retention;
+    if (res.alerts) log(`budgets: ${res.alerts} department alert(s)`);
+    if (r.sessions || r.runs || r.audit || r.notifications) log(`retention: ${r.sessions} session(s) / ${r.events} event(s), ${r.runs} run(s), ${r.audit} audit, ${r.notifications} notification(s) removed${r.more ? '; more next pass' : ''}`);
+  };
+  const queueDepth = async () => {
+    const db = prisma();
+    const [work, outbound, jobs] = await Promise.all([db.workItem.count({ where: { status: 'queued' } }), db.outboundNotification.count({ where: { status: 'pending' } }), db.job.count({ where: { status: 'running' } })]);
+    logQueueDepth('workitems', work);
+    logQueueDepth('notifications', outbound);
+    logQueueDepth('jobs', jobs);
+  };
   const timers = [
+    setInterval(() => void housekeeping().catch((e) => log(`housekeeping error: ${(e as Error).message}`)), 15 * 60_000),
+    ...(jsonLogs() ? [setInterval(() => void queueDepth().catch(() => undefined), 60_000)] : []),
     setInterval(() => void heartbeat(), 10_000),
     setInterval(() => void tick(log).catch((e) => log(`engine error: ${(e as Error).message}`)), 3_000),
     setInterval(() => void schedulerTick(log).catch((e) => log(`scheduler error: ${(e as Error).message}`)), 30_000),
     setInterval(() => void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`)), 15_000),
   ];
   void schedulerTick(log);
+  void housekeeping().catch((e) => log(`housekeeping error: ${(e as Error).message}`));
   void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`));
 
   const shutdown = async () => {

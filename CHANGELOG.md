@@ -8,6 +8,32 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Enterprise readiness (Phase 7):**
+  - **Encryption with a customer-managed KMS key** in `infra/aws`: one key (yearly rotation)
+    encrypts RDS, the S3 bucket (SSE-KMS), EFS, both Secrets Manager secrets and the CloudWatch log
+    group. The database and file system are protected with `prevent_destroy`; moving an existing
+    deployment is in `docs/RUNBOOK.md`.
+  - **Data retention** (**Settings → Data and retention**, `GET/PUT /api/retention`): days to keep
+    session transcripts, agent runs, audit and notifications (default: forever), applied by the
+    worker every 15 minutes under a lock in bounded batches. It also clears expired sign-in links,
+    sessions and stale rate-limit buckets.
+  - **Per-person export and delete** (`GET /api/people/users/:id/export`,
+    `DELETE /api/people/users/:id`, buttons in **Settings → People**). A deletion record without
+    the email is always kept.
+  - **API rate limits** stored in the database: per IP before sign-in, per token or person after,
+    with `429` and `Retry-After`.
+  - **Structured logs and metrics**: one JSON line per request (request id, user id, route pattern,
+    status, duration; `x-request-id` header), job and queue-depth lines, all in CloudWatch Embedded
+    Metric Format under the `DevContinuity` namespace.
+  - **Department budgets on the Costs page** with alerts at 80% and 100% of a department's monthly
+    budget.
+  - **Large `Event` table**: retention deletes events in index-backed batches of 5,000; the
+    Postgres tests check the plans with `EXPLAIN`.
+  - **`npm run vault:rekey`** re-encrypts every stored secret with a new vault key in one
+    transaction.
+  - **Docs**: `docs/RUNBOOK.md` (backup and restore, disaster recovery, rotating the API token, OIDC
+    secrets and the vault key) and `docs/SECURITY-OVERVIEW.md` for customers.
+
 - **Easy configuration (Phase 6):**
   - **Setup wizard (`/setup`):** five guided steps for company name (shown in the sidebar), sign-in
     method (AWS ALB, app-level OIDC or email magic links, using the environment methods that are
@@ -174,6 +200,8 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Fixed
 
+- A repeated notification with the same de-duplication key is no longer sent to Slack, Teams or
+  email again.
 - **Security review of the Company Edition (Phases 3–6):**
   - Agent sessions are private in server mode: Members and Viewers see only their own sessions,
     department Managers also see their department's people, company-wide Managers and Admins see

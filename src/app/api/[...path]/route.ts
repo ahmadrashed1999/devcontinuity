@@ -37,6 +37,9 @@ import { DEMO_MESSAGE, demoAllows, isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
 import { orgRoutes } from '@/modules/org/api';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/api/auth';
+import { apiLimitClass, enforceApiLimit } from '@/server/auth/rate-limit';
+import { jsonLogs, logRequest, requestIdFrom } from '@/server/observability';
 import { authFailureMessage, authFailureStatus, resolveActorFromRequest } from '@/server/auth/actor';
 import { getRequestContext, runWithActor, type Actor } from '@/server/auth/context';
 import { can, PERMISSIONS, type PermissionAction } from '@/server/auth/permissions';
@@ -477,11 +480,36 @@ async function health(): Promise<Response> {
   }
 }
 
+/** Every API request: one structured log line (and CloudWatch metrics) with a request id echoed back. */
 export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Promise<Response> {
+  const started = Date.now();
+  const info: RequestInfo = { route: 'unmatched' };
+  const requestId = requestIdFrom(req.headers.get('x-request-id'));
+  const res = await dispatchInner(method, req, ctx, info);
+  if (info.route !== 'health') logRequest({ requestId, method, route: info.route, status: res.status, durationMs: Date.now() - started, userId: info.userId, error: info.error });
+  try {
+    res.headers.set('x-request-id', requestId);
+  } catch {
+    /* some responses have immutable headers */
+  }
+  return res;
+}
+
+interface RequestInfo {
+  route: string;
+  userId?: string;
+  error?: string;
+}
+
+async function dispatchInner(method: string, req: NextRequest, ctx: Ctx, info: RequestInfo): Promise<Response> {
   const { path: segs } = await ctx.params;
-  if (method === 'GET' && segs.length === 1 && segs[0] === 'health') return health();
+  if (method === 'GET' && segs.length === 1 && segs[0] === 'health') {
+    info.route = 'health';
+    return health();
+  }
   const found = match(method, segs);
   if (!found) return json({ error: `No route for ${method} /api/${segs.join('/')}` }, 404);
+  info.route = found.pattern;
   try {
     if (isDemo() && !demoAllows(method, segs)) return json({ error: DEMO_MESSAGE, demo: true }, 403);
     await ensureDb();
@@ -499,12 +527,20 @@ export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Prom
     const pathToken = segs.length >= 3 && (segs[0] === 'ingest' || segs[0] === 'otlp') && segs[1] === 't' ? decodeURIComponent(segs[2]) : undefined;
     let actor: Actor;
     if (rule.public) {
+      const limited = await enforceApiLimit('public', clientIp(req));
+      if (limited) return limited;
       const resolved = await resolveActorFromRequest(req);
       actor = resolved.actor ?? { kind: 'system', isAdmin: false, label: 'anonymous' };
     } else {
       const resolved = await resolveActorFromRequest(req, { pathToken });
-      if (!resolved.actor) return json({ error: authFailureMessage(resolved.reason) }, authFailureStatus(resolved.reason));
+      if (!resolved.actor) return (await enforceApiLimit('authFailure', clientIp(req))) ?? json({ error: authFailureMessage(resolved.reason) }, authFailureStatus(resolved.reason));
       actor = resolved.actor;
+      info.userId = actor.userId;
+      // Isolated runs carry their own short-lived token and are not limited; people and tokens are.
+      if (actor.kind === 'user' || actor.kind === 'breakglass') {
+        const limited = await enforceApiLimit(apiLimitClass(found.access.action, false), actor.tokenId ? `token:${actor.tokenId}` : actor.userId ? `user:${actor.userId}` : actor.kind);
+        if (limited) return limited;
+      }
     }
     if (!rule.public) {
       if (rule.departmentScoped) {
@@ -529,7 +565,10 @@ export async function dispatch(method: string, req: NextRequest, ctx: Ctx): Prom
   } catch (e) {
     const err = e as Error & { status?: number };
     const status = e instanceof HttpError || e instanceof AiError || e instanceof PathError ? (err.status ?? 400) : typeof err.status === 'number' ? err.status : 500;
-    if (status >= 500) console.error(`[api] ${method} /api/${segs.join('/')}:`, redactSecrets(err.message));
+    if (status >= 500) {
+      info.error = err.message;
+      if (!jsonLogs()) console.error(`[api] ${method} /api/${segs.join('/')}:`, redactSecrets(err.message));
+    }
     return json({ error: redactSecrets(err.message) }, status);
   }
 }

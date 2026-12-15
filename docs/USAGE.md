@@ -210,6 +210,16 @@ personal mode the same wizard configures the local owner workspace.
   on per-department kill switches. A paused department keeps its queued tasks; running work is
   stopped back to the queue and isolated ECS runs for that department are stopped.
 
+## Data, retention and costs (server mode)
+
+Company admins set how long data is kept in **Settings → Data and retention**: session transcripts,
+agent runs, the audit trail and notifications, each in days (empty = keep forever, the default).
+In **Settings → People** each person has **Export data** (a ZIP of everything about them) and
+**Delete person and data** (type their email to confirm; shared work stays, unassigned). The
+**Costs** page shows each department's spending against its monthly budget; admins and managers
+get an alert at 80% and 100%. Customers' security reviewers can read
+[SECURITY-OVERVIEW.md](SECURITY-OVERVIEW.md); operators use [RUNBOOK.md](RUNBOOK.md).
+
 ## Connecting a machine to a company server
 
 With server mode, create a personal API token of kind **Connector** in **Settings → API tokens**

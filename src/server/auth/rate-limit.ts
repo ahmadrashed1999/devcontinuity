@@ -32,3 +32,38 @@ export async function checkRateLimit(key: string, limit: number, windowMs: numbe
 export async function clearRateLimits(prefix?: string): Promise<void> {
   await prisma().rateLimitBucket.deleteMany({ where: prefix ? { key: { startsWith: prefix } } : {} });
 }
+
+/**
+ * API rate limits (server mode), per minute. Signed-in callers are counted per API token or person,
+ * never per IP: a whole office can share one IP behind its NAT. IPs are counted only before sign-in
+ * (sign-in routes and failed authentication), which is what stops token and password guessing.
+ */
+export const API_LIMITS = {
+  /** Sign-in, magic-link and OIDC routes, per IP. */
+  public: 120,
+  /** Requests whose credentials were missing or wrong, per IP. */
+  authFailure: 60,
+  /** Connector uploads, per token. */
+  ingest: 600,
+  /** Remote MCP calls, per token or person. */
+  mcp: 300,
+  /** Everything else, per token or person. */
+  api: 600,
+} as const;
+
+export type ApiLimitClass = keyof typeof API_LIMITS;
+
+export function apiLimitClass(action: string, isPublic: boolean): ApiLimitClass {
+  if (isPublic) return 'public';
+  if (action === 'ingest') return 'ingest';
+  if (action === 'mcp') return 'mcp';
+  return 'api';
+}
+
+/** Checks one bucket; returns a 429 response when the caller is over the limit, otherwise null. */
+export async function enforceApiLimit(cls: ApiLimitClass, who: string): Promise<Response | null> {
+  const r = await checkRateLimit(`api:${cls}:${who}`, API_LIMITS[cls], 60_000);
+  if (r.allowed) return null;
+  const retry = Math.max(1, Math.ceil(r.retryAfterMs / 1000));
+  return Response.json({ error: `Too many requests. Try again in ${retry} seconds.` }, { status: 429, headers: { 'retry-after': String(retry) } });
+}

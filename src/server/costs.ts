@@ -1,5 +1,6 @@
 import { getBudget, monthStart, spentThisMonth } from './ai/gateway';
 import { serverMode } from './config';
+import { audit, notify } from './audit';
 import { parseJson, prisma } from './db';
 
 /** Spending and usage-limit overview across DevContinuity's own AI calls and the agents' own transcripts. */
@@ -17,7 +18,7 @@ export async function costOverview() {
     spentThisMonth(),
     db.usageRecord.count({ where: { at: { gte: monthStart() }, costUsd: null } }),
   ]);
-  const depts = await db.department.findMany({ select: { id: true, name: true, budgetUsd: true } });
+  const depts = await db.department.findMany({ select: { id: true, name: true, nameAr: true, budgetUsd: true } });
 
   // Agents' own spending, as recorded in their transcripts (Claude Code writes cost-state records).
   const sessions = await db.session.findMany({ where: { isSubagent: false }, select: { agent: true, providerMeta: true, endedAt: true, primaryModel: true, project: { select: { name: true } }, endState: true, endStateDetail: true, id: true } });
@@ -46,7 +47,7 @@ export async function costOverview() {
     monthSpent: month,
     byModel: byModel.map((m) => ({ model: m.model, provider: m.providerKind, calls: m._count, costUsd: m._sum.costUsd ?? 0, inputTokens: m._sum.inputTokens ?? 0, outputTokens: m._sum.outputTokens ?? 0 })).sort((a, b) => b.costUsd - a.costUsd),
     byJob: byJob.map((j) => ({ job: j.job, calls: j._count, costUsd: j._sum.costUsd ?? 0 })),
-    byDepartment: byDept.map((d) => ({ department: depts.find((x) => x.id === d.departmentId)?.name ?? '(not org work)', budgetUsd: depts.find((x) => x.id === d.departmentId)?.budgetUsd ?? null, costUsd: d._sum.costUsd ?? 0 })),
+    byDepartment: departmentSpend(depts, byDept),
     byDay: byDayRaw.map((d) => ({ day: d.day, costUsd: Number(d.cost ?? 0) })),
     transcriptCostByAgent: [...agentCost.entries()].map(([agent, costUsd]) => ({ agent, costUsd })),
     transcriptCostByProject: [...projectCost.entries()].map(([project, costUsd]) => ({ project, costUsd })).sort((a, b) => b.costUsd - a.costUsd).slice(0, 20),
@@ -54,4 +55,48 @@ export async function costOverview() {
     limitEvents: limitEvents.slice(0, 30),
     warnings,
   };
+}
+
+type DeptRow = { id: string; name: string; nameAr?: string | null; budgetUsd: number | null };
+
+/** This month's spending per department, with budget use; departments without spending are listed too. */
+export function departmentSpend(depts: DeptRow[], spend: { departmentId: string | null; _sum: { costUsd: number | null } }[]) {
+  const cost = new Map(spend.map((s) => [s.departmentId, s._sum.costUsd ?? 0]));
+  const rows = depts.map((d) => {
+    const costUsd = cost.get(d.id) ?? 0;
+    const pct = d.budgetUsd ? (costUsd / d.budgetUsd) * 100 : null;
+    return { id: d.id as string | null, department: d.name, departmentAr: d.nameAr ?? null, budgetUsd: d.budgetUsd, costUsd, pct, level: budgetLevel(pct) };
+  });
+  const other = cost.get(null);
+  if (other) rows.push({ id: null, department: '(not org work)', departmentAr: null, budgetUsd: null, costUsd: other, pct: null, level: 'ok' });
+  return rows.sort((a, b) => b.costUsd - a.costUsd);
+}
+
+export const BUDGET_THRESHOLDS = [80, 100] as const;
+
+export function budgetLevel(pct: number | null): 'ok' | 'warning' | 'over' {
+  if (pct === null || pct < BUDGET_THRESHOLDS[0]) return 'ok';
+  return pct >= BUDGET_THRESHOLDS[1] ? 'over' : 'warning';
+}
+
+/** Worker: one alert per department, threshold and month when spending crosses 80% and 100% of its budget. */
+export async function checkDepartmentBudgets(now = new Date()): Promise<number> {
+  const db = prisma();
+  const [depts, spend] = await Promise.all([
+    db.department.findMany({ where: { budgetUsd: { gt: 0 } }, select: { id: true, name: true, budgetUsd: true } }),
+    db.usageRecord.groupBy({ by: ['departmentId'], where: { at: { gte: monthStart(now) } }, _sum: { costUsd: true } }),
+  ]);
+  const month = monthStart(now).toISOString().slice(0, 7);
+  let sent = 0;
+  for (const d of departmentSpend(depts, spend)) {
+    if (!d.id || d.pct === null) continue;
+    const crossed = BUDGET_THRESHOLDS.filter((t) => d.pct! >= t).pop();
+    if (!crossed) continue;
+    const key = `budget:${d.id}:${month}:${crossed}`;
+    if (await db.notification.findUnique({ where: { dedupeKey: key }, select: { id: true } })) continue;
+    await notify(crossed >= 100 ? 'error' : 'warning', `${d.department} has used ${Math.floor(d.pct)}% of its monthly budget`, `$${d.costUsd.toFixed(2)} of $${d.budgetUsd}.`, '/costs', key);
+    await audit('system', 'budget.threshold', d.id, { threshold: crossed, costUsd: d.costUsd, budgetUsd: d.budgetUsd });
+    sent++;
+  }
+  return sent;
 }

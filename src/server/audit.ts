@@ -37,8 +37,9 @@ export type NotifyLevel = 'info' | 'success' | 'warning' | 'error';
 export async function notify(level: NotifyLevel, title: string, body?: string, link?: string, dedupeKey?: string): Promise<void> {
   const data = { level, title: title.slice(0, 200), body: body ? redactSecrets(body).slice(0, 2000) : null, link: link ?? null };
   try {
-    if (dedupeKey) await prisma().notification.upsert({ where: { dedupeKey }, create: { ...data, dedupeKey }, update: {} });
-    else await prisma().notification.create({ data });
+    // A repeated dedupeKey is a no-op, so it is not sent to Slack, Teams or email again either.
+    if (dedupeKey && (await prisma().notification.findUnique({ where: { dedupeKey }, select: { id: true } }))) return;
+    await prisma().notification.create({ data: { ...data, dedupeKey: dedupeKey ?? null } });
     await enqueueNotification({ level, title, body: data.body, link });
   } catch {
     /* notifications must never break the caller */

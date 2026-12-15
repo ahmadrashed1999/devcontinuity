@@ -1,6 +1,7 @@
 import { pagesAr, pagesEn } from './i18n-pages';
 import { officeAr, officeEn } from './i18n-office';
 import { setupAr, setupEn } from './i18n-setup';
+import { enterpriseAr, enterpriseEn } from './i18n-enterprise';
 
 export type Lang = 'en' | 'ar';
 
@@ -57,6 +58,7 @@ const en = {
   notFoundBody: 'This page does not exist or was moved.',
   backHome: 'Back to Home',
   ...setupEn,
+  ...enterpriseEn,
   appTagline: 'One log for every AI coding agent',
   dashboard: 'Overview',
   projects: 'Projects',
@@ -547,6 +549,7 @@ const ar: typeof en = {
   notFoundBody: 'هذه الصفحة غير موجودة أو نُقلت.',
   backHome: 'العودة إلى الرئيسية',
   ...setupAr,
+  ...enterpriseAr,
   appTagline: 'سجل واحد لكل وكلاء البرمجة بالذكاء الاصطناعي',
   dashboard: 'نظرة عامة',
   projects: 'المشاريع',
