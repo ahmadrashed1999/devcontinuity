@@ -13,6 +13,7 @@ import path from 'node:path';
 import { dataPath, ensureDir, serverMode } from '../src/server/config';
 import { disconnectDb, ensureDb, prisma, setSetting } from '../src/server/db';
 import { aiOrgEnabled } from '../src/server/features';
+import { isLocked, withLock } from '../src/server/lock';
 import { abortAll, activeCount, tick } from '../src/modules/org/server/engine';
 import { schedulerTick } from '../src/server/scheduler';
 import { seedOrg } from '../src/modules/org/server/seed';
@@ -33,8 +34,10 @@ function log(m: string) {
 async function main() {
   await ensureDb();
   if (await aiOrgEnabled()) {
-    const seeded = await seedOrg();
-    log(`orchestrator started (pid ${process.pid}); AI organization on: ${seeded.departments} department(s), ${seeded.roles} role(s)`);
+    // Several workers may start together (server mode): one seeds, the others skip.
+    const seeded = await withLock('seed-org', 5 * 60_000, () => seedOrg());
+    if (isLocked(seeded)) log(`orchestrator started (pid ${process.pid}); AI organization on (another worker is seeding it)`);
+    else log(`orchestrator started (pid ${process.pid}); AI organization on: ${seeded.departments} department(s), ${seeded.roles} role(s)`);
   } else log(`orchestrator started (pid ${process.pid}); AI organization off (Settings → Features)`);
   // Work that was mid-flight when the service stopped goes back to the queue. In server mode other
   // workers may be running: there, each tick requeues only work whose worker's lease expired.
