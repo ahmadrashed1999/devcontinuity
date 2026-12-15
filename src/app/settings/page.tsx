@@ -10,6 +10,7 @@ import { aiOrgEnabled } from '@/server/features';
 import { getPageAuth } from '@/server/auth/page-auth';
 import { PeopleSettings } from '@/components/dc/people-settings';
 import { ApiTokensSettings } from '@/components/dc/tokens-settings';
+import { ConnectorSettings } from '@/components/dc/connector-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
   ];
   // In server mode hide tabs whose API actions the signed-in person may not perform.
   const tabs = isServer
-    ? [...(perms.admin ? adminTabs : []), { id: 'tokens', label: t.tokens }, ...(perms.people ? [{ id: 'people', label: t.people }] : []), { id: 'security', label: t.stSecurity }]
+    ? [...(perms.admin ? adminTabs : []), { id: 'tokens', label: t.tokens }, { id: 'connector', label: t.connector }, ...(perms.people ? [{ id: 'people', label: t.people }] : []), { id: 'security', label: t.stSecurity }]
     : [...adminTabs, { id: 'security', label: t.stSecurity }];
   const tab = tabs.some((x) => x.id === requested) ? requested : tabs[0]?.id ?? 'security';
   return (
@@ -52,6 +53,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
       {tab === 'org' && <AdvancedSettings />}
       {tab === 'remote' && <RemoteSettings />}
       {tab === 'tokens' && <ApiTokensSettings />}
+      {tab === 'connector' && <ConnectorSettings />}
       {tab === 'people' && <PeopleSettings />}
       {tab === 'security' && (
         <Panel title={t.stSecurityTitle}>

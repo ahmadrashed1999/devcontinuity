@@ -18,7 +18,9 @@ import { inspectRepository } from '@/server/intelligence/repo';
 import { slugify } from '@/server/security/paths';
 import { runAndWait } from '@/server/verify/runner';
 import { runAgentLoop } from './agent-loop';
-import { isCliExecutor, runCliExecutor } from './executors';
+import { getCustomExecutors, isCliExecutor, runCliExecutor } from './executors';
+import { runnerConfig } from '@/server/runs/ecs';
+import { runServerCliRun, stopActiveServerRuns } from '@/server/runs/runner';
 
 /**
  * The AI organization engine: owner order → CEO plan → owner approval → department work in
@@ -261,6 +263,54 @@ function taskPrompt(item: Item, role: Role, rules: string | null, ev: Evidence, 
   ].filter(Boolean).join('\n\n');
 }
 
+function diffStatFromPatch(diff: string): string {
+  let files = 0;
+  let add = 0;
+  let del = 0;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) files++;
+    else if (line.startsWith('+') && !line.startsWith('+++')) add++;
+    else if (line.startsWith('-') && !line.startsWith('---')) del++;
+  }
+  return `${files} file(s) changed, ${add} insertion(s)(+), ${del} deletion(s)(-)`;
+}
+
+/** Context endpoint for an isolated run container: the prompt, repository and custom-agent definition. */
+export async function buildRunContext(runId: string) {
+  const db = prisma();
+  const run = await db.run.findUnique({ where: { id: runId }, include: { workItem: true, role: true } });
+  if (!run || !run.workItem || !run.role) throw Object.assign(new Error('Run not found.'), { status: 404 });
+  const item = run.workItem;
+  const role = run.role;
+  const project = item.projectId ? await db.project.findUnique({ where: { id: item.projectId } }) : null;
+  const ev = parseJson<Evidence>(item.evidence, {});
+  const handoff = await handoffInput(item);
+  const cfg = runnerConfig();
+  const custom = run.executor.startsWith('custom:') ? (await getCustomExecutors()).filter((c) => `custom:${c.key}` === run.executor) : [];
+  if (item.type === 'code') {
+    return {
+      runId,
+      mode: 'code' as const,
+      prompt: taskPrompt(item, role, project?.rules ?? null, ev, undefined, handoff),
+      executor: run.executor,
+      repoUrl: cfg?.repoUrl ?? null,
+      repoRef: cfg?.repoRef ?? null,
+      customExecutors: custom,
+    };
+  }
+  const system = `${role.instructions}\n\nYou are ${role.title} in the owner's AI organization. Produce the deliverable as a complete Markdown document.`;
+  const user = `${taskPrompt(item, role, project?.rules ?? null, ev, undefined, handoff)}\n\nContext:\n${await projectBrief(item.projectId)}`;
+  return {
+    runId,
+    mode: 'document' as const,
+    prompt: `${system}\n\n${user}\n\nReply with only the finished Markdown document as your final answer. Do not create or edit files.`,
+    executor: run.executor,
+    repoUrl: null,
+    repoRef: null,
+    customExecutors: custom,
+  };
+}
+
 async function doWork(item: Item, role: Role, ev: Evidence): Promise<void> {
   const db = prisma();
   const project = item.projectId ? await db.project.findUnique({ where: { id: item.projectId } }) : null;
@@ -268,6 +318,16 @@ async function doWork(item: Item, role: Role, ev: Evidence): Promise<void> {
   const ctxBase: CallContext = { origin: 'org', projectId: item.projectId, departmentId: item.departmentId, roleId: role.id };
   const handoff = await handoffInput(item);
   if (item.type === 'code') {
+    if (serverMode() && isCliExecutor(executor)) {
+      const result = await stage(item, role, 'work', executor, async (runId, log, signal) => {
+        const r = await runServerCliRun({ runId, executor, departmentId: item.departmentId ?? role.departmentId, log, signal });
+        return { status: r.status, summary: clip(r.summary, 4000), diff: r.diff ?? '', filesChanged: r.filesChanged };
+      });
+      ev.work = { status: result.status, summary: result.summary, executor, ...(result.filesChanged ? { filesChanged: result.filesChanged } : {}) };
+      ev.diffStat = diffStatFromPatch(result.diff ?? '');
+      await db.workItem.update({ where: { id: item.id }, data: { result: `${result.summary}\n\n--- diff ---\n${result.diff ?? ''}`.slice(0, 200_000), evidence: JSON.stringify(ev) } });
+      return;
+    }
     if (!project?.pathVerified || !project.isGitRepo) throw new Error('Code task without a Git project folder.');
     let wt = item.worktreePath;
     if (!wt || !fs.existsSync(wt)) {
@@ -297,6 +357,16 @@ async function doWork(item: Item, role: Role, ev: Evidence): Promise<void> {
   } else {
     const system = `${role.instructions}\n\nYou are ${role.title} in the owner's AI organization. Produce the deliverable as a complete Markdown document.`;
     const user = `${taskPrompt(item, role, project?.rules ?? null, ev, undefined, handoff)}\n\nContext:\n${await projectBrief(item.projectId)}`;
+    if (serverMode() && isCliExecutor(executor)) {
+      const out = await stage(item, role, 'work', executor, async (runId, log, signal) => {
+        const r = await runServerCliRun({ runId, executor, departmentId: item.departmentId ?? role.departmentId, log, signal });
+        if (r.status !== 'done') throw new Error(`${executor} failed: ${clip(r.summary, 500)}`);
+        return r.summary;
+      });
+      ev.work = { status: 'done', summary: clip(out, 600), executor };
+      await db.workItem.update({ where: { id: item.id }, data: { result: out, evidence: JSON.stringify(ev) } });
+      return;
+    }
     const docExecutor = isCliExecutor(executor) ? executor : 'api';
     const out = await stage(item, role, 'work', docExecutor, async (runId, log, signal) => {
       if (docExecutor !== 'api') {
@@ -536,9 +606,10 @@ export async function tick(log: (m: string) => void = () => {}) {
     return;
   }
   if (await isKillSwitchOn()) {
-    if (controllers.size) {
+    const stopped = await stopActiveServerRuns('Kill switch').catch(() => 0);
+    if (controllers.size || stopped) {
       abortAll();
-      log('kill switch: aborted all running work');
+      log(`kill switch: aborted all running work${stopped ? ` (stopped ${stopped} isolated task(s))` : ''}`);
     }
     return;
   }

@@ -19,6 +19,8 @@ export interface PermissionRule {
   departmentScoped: boolean;
   /** true: allowed without a signed-in user (sign-in endpoints and health only). */
   public?: boolean;
+  /** true: used by MCP tools or internal checks rather than a route in the router. */
+  internal?: boolean;
 }
 
 export const PERMISSIONS = {
@@ -39,6 +41,10 @@ export const PERMISSIONS = {
   'office.read': { minLevel: 'viewer', departmentScoped: true },
   'office.use': { minLevel: 'member', departmentScoped: true },
   'decision.answer': { minLevel: 'member', departmentScoped: false },
+  mcp: { minLevel: 'viewer', departmentScoped: false },
+  'run.report': { minLevel: 'viewer', departmentScoped: false },
+  'workitem.claim': { minLevel: 'member', departmentScoped: true, internal: true },
+  'workitem.result': { minLevel: 'member', departmentScoped: true, internal: true },
 } as const satisfies Record<string, PermissionRule>;
 
 export type PermissionAction = keyof typeof PERMISSIONS;
@@ -56,7 +62,7 @@ export interface MembershipLike {
 
 export interface PermissionSubject {
   /** personal = local owner; breakglass = DEVCONTINUITY_API_TOKEN; user = signed-in person. */
-  kind: 'personal' | 'breakglass' | 'user' | 'system';
+  kind: 'personal' | 'breakglass' | 'user' | 'system' | 'run';
   isAdmin: boolean;
   memberships?: MembershipLike[];
   userId?: string;
@@ -83,6 +89,8 @@ function maxLevel(levels: string[]): number {
 export function can(subject: PermissionSubject | null | undefined, action: PermissionAction, departmentId?: string | null): boolean {
   if (!subject) return false;
   if (subject.kind === 'personal' || subject.kind === 'breakglass') return true;
+  if (action === 'run.report') return subject.kind === 'run';
+  if (subject.kind === 'run') return false;
   const rule: PermissionRule | undefined = (PERMISSIONS as Record<string, PermissionRule>)[action];
   if (!rule) return false;
   if (subject.isAdmin) return true;

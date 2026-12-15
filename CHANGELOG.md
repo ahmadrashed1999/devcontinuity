@@ -8,6 +8,37 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Added
 
+- **Company connector, remote MCP and isolated agent runs (Phase 4):**
+  - `devcontinuity connect --server <url>` stores the company URL and a personal **Connector** token in
+    `data/connector.json` (owner-only 0600 permissions) and makes the hook recorder (`scripts/hook.mjs`),
+    MCP log tools and OpenTelemetry exporters post to the company server with
+    `Authorization: Bearer <token>`. `devcontinuity disconnect --server` undoes it and points OTLP
+    exporters back to localhost. `--summaries` / `--full` set the user's capture preference and
+    `--private <patterns>` keeps private project paths on the machine.
+  - **Privacy controls** per company (Settings → Connector, admins) and per user: full transcripts
+    or summaries only; company summaries-only wins over user preferences. Secret redaction runs on
+    the machine before upload (hooks, MCP/connector forwarding) and again on the server. Private
+    project globs are filtered before sending. The server refuses raw transcripts when the company
+    policy is summaries-only. Connector ingest (hook, event, OTLP, batch) stores sessions/events/
+    summaries directly in Postgres, attributed to the token's user (`Session.userId`), redacted and
+    searchable with the existing search (`prisma` migration `20261215150000_connector_runs`).
+  - **Remote MCP over HTTP** at `/api/mcp` (streamable HTTP, official MCP TypeScript SDK v2 with
+    stateless legacy fallback), authenticated with personal API tokens and the user's permissions.
+    Tool logic moved to `src/server/mcp/tools.ts` and shared with the stdio server: search company
+    history and knowledge, list sessions/handoffs/tasks, `pick_up_task` and `post_task_result`
+    (department-scoped permissions), plus existing project context and log tools.
+  - **Server-side agent runs (server mode):** CLI executors (Claude Code, Codex, OpenCode and custom
+    agents via the existing configuration) run in an isolated ECS Fargate task per run instead of
+    on the web/worker host. The worker issues a run-scoped expiring token (`dcrun_…`, SHA-256 stored
+    on `Run`), starts a restricted task (`assignPublicIp: DISABLED`, dedicated security group), and
+    the container (`scripts/run-task.ts`) fetches its prompt, clones the company repository fresh,
+    runs the agent, and posts result/diff/log through `POST /api/runs/:id/report`; the token
+    expires immediately when the run ends. Department and global budgets are checked before launch;
+    the kill switch stops running tasks (`StopTask`) and expires their tokens. Terraform adds the
+    runner task definition, security group, IAM permissions, runner secret and app environment
+    variables (`DEVCONTINUITY_RUNNER_*`). In server mode the worker no longer scans the server's own
+    local agent folders; employee machines send their data with the connector. Personal mode still
+    runs agents locally and auto-syncs as before.
 - **People, sign-in and permissions (server mode, Phase 3):**
   - `User`, `Membership` (per department, or company-wide, at Admin / Manager / Member / Viewer),
     `UserSession` (hashed session ids, HttpOnly Secure SameSite=Lax cookie, 30-day expiry),

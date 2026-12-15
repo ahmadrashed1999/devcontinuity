@@ -1,7 +1,8 @@
 # DevContinuity server mode on AWS: one instance per company, in the company's own account.
 # ECS Fargate (web + worker) behind an HTTPS load balancer with OIDC single sign-on, RDS Postgres,
 # an S3 bucket for office files, EFS for the shared data folder, secrets in Secrets Manager,
-# logs in CloudWatch. See docs/DEPLOY-AWS.md.
+# logs in CloudWatch, and an isolated per-run Fargate task definition for server-side CLI agents.
+# See docs/DEPLOY-AWS.md.
 
 terraform {
   required_version = ">= 1.6"
@@ -97,6 +98,20 @@ resource "aws_security_group" "efs" {
   }
 }
 
+# Isolated agent runs: no inbound traffic, outbound HTTPS only (AI providers, git host, the app).
+# No route to RDS, EFS or the internal app ports.
+resource "aws_security_group" "runner" {
+  name   = "${var.name}-runner"
+  vpc_id = var.vpc_id
+  egress {
+    description = "HTTPS only: AI providers, git host, company server"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
 # ---------------- Secrets ----------------
 resource "random_password" "db" {
   length  = 32
@@ -123,6 +138,26 @@ resource "aws_secretsmanager_secret_version" "app" {
     DATABASE_URL            = "postgresql://devcontinuity:${random_password.db.result}@${aws_db_instance.db.address}:5432/devcontinuity?sslmode=require"
     DEVCONTINUITY_API_TOKEN = random_id.api_token.hex
     DEVCONTINUITY_VAULT_KEY = random_id.vault_key.b64_std
+  })
+}
+
+# API keys and git token for isolated server-side agent runs. Update the values in Secrets Manager
+# after the first apply (they are intentionally empty in the repository).
+resource "aws_secretsmanager_secret" "runner" {
+  name                    = "${var.name}/runner"
+  description             = "DevContinuity isolated agent runs: AI provider keys and git token"
+  recovery_window_in_days = 7
+}
+
+resource "aws_secretsmanager_secret_version" "runner" {
+  secret_id = aws_secretsmanager_secret.runner.id
+  secret_string = jsonencode({
+    ANTHROPIC_API_KEY = ""
+    OPENAI_API_KEY    = ""
+    OPENAI_BASE_URL   = ""
+    GEMINI_API_KEY    = ""
+    GOOGLE_API_KEY    = ""
+    GIT_TOKEN         = ""
   })
 }
 
@@ -256,8 +291,14 @@ resource "aws_iam_role_policy" "execution_secret" {
   role = aws_iam_role.execution.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [aws_secretsmanager_secret.app.arn] }]
+    Statement = [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [aws_secretsmanager_secret.app.arn, aws_secretsmanager_secret.runner.arn] }]
   })
+}
+
+# Isolated agent runs have their own task role with no AWS permissions of their own.
+resource "aws_iam_role" "runner_task" {
+  name               = "${var.name}-runner-task"
+  assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
 }
 
 # Used by the app: its bucket and its file system, nothing else.
@@ -275,9 +316,14 @@ resource "aws_iam_role_policy" "task" {
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = [aws_s3_bucket.files.arn] },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = ["${aws_s3_bucket.files.arn}/*"] },
       { Effect = "Allow", Action = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite"], Resource = [aws_efs_file_system.data.arn], Condition = { StringEquals = { "elasticfilesystem:AccessPointArn" = aws_efs_access_point.data.arn } } },
+      { Effect = "Allow", Action = ["ecs:RunTask"], Resource = [aws_ecs_task_definition.runner.arn] },
+      { Effect = "Allow", Action = ["ecs:StopTask", "ecs:DescribeTasks"], Resource = ["arn:aws:ecs:${var.region}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.app.name}/*"] },
+      { Effect = "Allow", Action = ["iam:PassRole"], Resource = [aws_iam_role.execution.arn, aws_iam_role.runner_task.arn], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } },
     ]
   })
 }
+
+data "aws_caller_identity" "current" {}
 
 # ---------------- Logs ----------------
 resource "aws_cloudwatch_log_group" "app" {
@@ -400,6 +446,14 @@ locals {
       { name = "DEVCONTINUITY_PUBLIC_HOST", value = lower(var.domain_name) },
       { name = "DEVCONTINUITY_ALB_ARN", value = aws_lb.web.arn },
       { name = "DEVCONTINUITY_S3_BUCKET", value = aws_s3_bucket.files.bucket },
+      { name = "DEVCONTINUITY_PUBLIC_URL", value = "https://${var.domain_name}" },
+      { name = "DEVCONTINUITY_RUNNER_CLUSTER", value = aws_ecs_cluster.app.name },
+      { name = "DEVCONTINUITY_RUNNER_TASK_DEFINITION", value = aws_ecs_task_definition.runner.arn },
+      { name = "DEVCONTINUITY_RUNNER_SUBNETS", value = join(",", var.private_subnet_ids) },
+      { name = "DEVCONTINUITY_RUNNER_SECURITY_GROUPS", value = aws_security_group.runner.id },
+      { name = "DEVCONTINUITY_RUNNER_CONTAINER", value = "runner" },
+      { name = "DEVCONTINUITY_RUNNER_REPO_URL", value = var.company_repo_url },
+      { name = "DEVCONTINUITY_RUNNER_REPO_REF", value = var.company_repo_ref },
       { name = "AWS_REGION", value = var.region },
     ]
     secrets = [
@@ -476,6 +530,49 @@ resource "aws_ecs_task_definition" "worker" {
     command          = ["node", "node_modules/tsx/dist/cli.mjs", "scripts/orchestrator.ts"]
     logConfiguration = { logDriver = "awslogs", options = { awslogs-group = aws_cloudwatch_log_group.app.name, awslogs-region = var.region, awslogs-stream-prefix = "worker" } }
   })])
+}
+
+# One isolated Fargate task per server-side CLI agent run (started by the worker / API with RunTask).
+resource "aws_ecs_task_definition" "runner" {
+  family                   = "${var.name}-runner"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.runner_cpu
+  memory                   = var.runner_memory
+  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.runner_task.arn
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = "X86_64"
+  }
+  container_definitions = jsonencode([{
+    name      = "runner"
+    image     = local.image
+    essential = true
+    command   = ["node", "node_modules/tsx/dist/cli.mjs", "scripts/run-task.ts"]
+    environment = [
+      { name = "DEVCONTINUITY_MODE", value = "server" },
+      { name = "DEVCONTINUITY_DATA_DIR", value = "/tmp/dc-runner" },
+      { name = "DEVCONTINUITY_PACKAGED", value = "0" },
+      { name = "AWS_REGION", value = var.region },
+    ]
+    secrets = [
+      { name = "ANTHROPIC_API_KEY", valueFrom = "${aws_secretsmanager_secret.runner.arn}:ANTHROPIC_API_KEY::" },
+      { name = "OPENAI_API_KEY", valueFrom = "${aws_secretsmanager_secret.runner.arn}:OPENAI_API_KEY::" },
+      { name = "OPENAI_BASE_URL", valueFrom = "${aws_secretsmanager_secret.runner.arn}:OPENAI_BASE_URL::" },
+      { name = "GEMINI_API_KEY", valueFrom = "${aws_secretsmanager_secret.runner.arn}:GEMINI_API_KEY::" },
+      { name = "GOOGLE_API_KEY", valueFrom = "${aws_secretsmanager_secret.runner.arn}:GOOGLE_API_KEY::" },
+      { name = "GIT_TOKEN", valueFrom = "${aws_secretsmanager_secret.runner.arn}:GIT_TOKEN::" },
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.app.name
+        awslogs-region        = var.region
+        awslogs-stream-prefix = "runner"
+      }
+    }
+  }])
 }
 
 resource "aws_ecs_service" "web" {

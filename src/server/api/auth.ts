@@ -63,7 +63,9 @@ export const authRoutes: Route[] = [
       ? { id: a.userId, email: a.email, name: a.name, isAdmin: a.isAdmin, breakglass: false }
       : a.kind === 'breakglass'
         ? { id: null, email: 'break-glass', name: 'Break-glass admin', isAdmin: true, breakglass: true }
-        : { id: null, email: 'owner', name: 'Owner', isAdmin: true, breakglass: false };
+        : a.kind === 'run'
+          ? { id: null, email: 'run-scoped', name: 'Isolated run', isAdmin: false, breakglass: false, runId: a.runId }
+          : { id: null, email: 'owner', name: 'Owner', isAdmin: true, breakglass: false };
     return json({ mode: 'server', authenticated: true, authSource: a.authSource, user, permissions: capabilities(a) });
   }, { action: 'public' }],
 

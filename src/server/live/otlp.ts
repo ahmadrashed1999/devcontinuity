@@ -22,16 +22,20 @@ export function attrs(list: unknown): Rec {
   return out;
 }
 
-/**
- * Splits an OTLP/HTTP JSON logs export (ExportLogsServiceRequest) into live records, one per log
- * record, routed by agent (service.name) and session (session.id / conversation.id).
- * Returns how many records were stored.
- */
-export function ingestOtlpLogs(body: unknown): { stored: number; agents: string[] } {
+export interface OtlpParsedRecord {
+  source: 'otlp';
+  agent: string;
+  session: string;
+  cwd?: string;
+  payload: Record<string, unknown>;
+}
+
+/** Splits an OTLP/HTTP JSON logs export into records without storing them (used by server-side ingest). */
+export function parseOtlpLogs(body: unknown): { records: OtlpParsedRecord[]; agents: string[] } {
   const agents = new Set<string>();
-  let stored = 0;
+  const records: OtlpParsedRecord[] = [];
   const resourceLogs = (body as Rec | undefined)?.resourceLogs;
-  if (!Array.isArray(resourceLogs)) return { stored, agents: [] };
+  if (!Array.isArray(resourceLogs)) return { records, agents: [] };
   for (const rl of resourceLogs as Rec[]) {
     const resource = attrs((rl.resource as Rec | undefined)?.attributes);
     const agent = normalizeAgentId(resource['service.name']);
@@ -41,16 +45,29 @@ export function ingestOtlpLogs(body: unknown): { stored: number; agents: string[
         const name = (a['event.name'] as string | undefined) ?? (typeof anyValue(lr.body) === 'string' ? (anyValue(lr.body) as string) : undefined) ?? (lr.eventName as string | undefined) ?? 'log';
         const session = (a['session.id'] ?? a['conversation.id'] ?? a.session_id ?? resource['session.id']) as string | undefined;
         const time = (lr.timeUnixNano ?? lr.observedTimeUnixNano) as string | number | undefined;
-        appendLive({
+        const cwd = (a.cwd ?? a['process.cwd'] ?? resource.cwd) as string | undefined;
+        const id = session ?? `${agent}-${new Date().toISOString().slice(0, 10)}`;
+        records.push({
           source: 'otlp',
           agent,
-          session: session ?? `${agent}-${new Date().toISOString().slice(0, 10)}`,
+          session: id,
+          ...(typeof cwd === 'string' ? { cwd } : {}),
           payload: { name, time: time != null ? Number(time) : undefined, attributes: a, body: anyValue(lr.body), severity: lr.severityText, resource: { 'service.name': resource['service.name'], 'service.version': resource['service.version'] } },
         });
         agents.add(agent);
-        stored++;
       }
     }
   }
-  return { stored, agents: [...agents] };
+  return { records, agents: [...agents] };
+}
+
+/**
+ * Splits an OTLP/HTTP JSON logs export (ExportLogsServiceRequest) into live records, one per log
+ * record, routed by agent (service.name) and session (session.id / conversation.id).
+ * Returns how many records were stored.
+ */
+export function ingestOtlpLogs(body: unknown): { stored: number; agents: string[] } {
+  const parsed = parseOtlpLogs(body);
+  for (const r of parsed.records) appendLive({ source: r.source, agent: r.agent, session: r.session, cwd: r.cwd, payload: r.payload });
+  return { stored: parsed.records.length, agents: parsed.agents };
 }

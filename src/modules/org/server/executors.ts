@@ -76,14 +76,14 @@ function argsFor(exec: BuiltinCliExecutor, cwd: string, outFile: string): string
   }
 }
 
-export async function runCliExecutor(exec: CliExecutor, cwd: string, prompt: string, log: (l: string) => void, signal?: AbortSignal): Promise<{ ok: boolean; output: string }> {
+export async function runCliExecutor(exec: CliExecutor, cwd: string, prompt: string, log: (l: string) => void, signal?: AbortSignal, customExecutors?: CustomExecutor[]): Promise<{ ok: boolean; output: string }> {
   const outFile = path.join(cwd, '..', `.${path.basename(cwd)}-last-message.txt`);
   let binPath: string;
   let args: string[];
   let stdinPrompt = prompt;
   let promptFile: string | null = null;
   if (exec.startsWith(CUSTOM_PREFIX)) {
-    const def = (await getCustomExecutors()).find((c) => c.key === exec.slice(CUSTOM_PREFIX.length));
+    const def = (customExecutors ?? (await getCustomExecutors())).find((c) => c.key === exec.slice(CUSTOM_PREFIX.length));
     if (!def) throw new Error(`Agent "${exec}" is not configured any more (Office → Agents).`);
     const found = findCommand(def.command);
     if (!found) throw new Error(`${def.name}: command "${def.command}" was not found. Install it or enter its full path (Office → Agents).`);

@@ -283,7 +283,11 @@ Companies can run DevContinuity as a shared server in their own AWS account: Pos
 number of web and worker copies, and per-person accounts with single sign-on (Microsoft Entra ID,
 Okta or Google Workspace at the load balancer, app-level OIDC, or email magic links). People have
 department-level roles (Admin, Manager, Member, Viewer), personal API tokens that can be revoked,
-and approvals routed to the right approver. Personal mode stays exactly as it is. See
+and approvals routed to the right approver. Employee machines connect with
+`devcontinuity connect --server` (hooks, MCP logs and OTLP exporters send to the company server,
+with summaries-only/full-transcript privacy controls, private project filters and secret
+redaction), agents can use the remote MCP endpoint `/api/mcp`, and CLI agents run in isolated ECS
+tasks per run. Personal mode stays exactly as it is. See
 [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
 
 ## Hosted demo

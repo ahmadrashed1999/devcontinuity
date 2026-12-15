@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 import './_env';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import { disconnectDb, ensureDb, prisma } from '../src/server/db';
 import type { AgentId } from '../src/server/adapters/types';
+import { clearConnectorConfig, connectorConfigPath, normalizeServerUrl, readConnectorConfig, validateConnectorToken, writeConnectorConfig } from '../src/server/connector/config';
 
 const CLI = process.env.DEVCONTINUITY_CLI_NAME || 'npm run dc --';
 const HELP = `DevContinuity CLI
@@ -32,6 +35,10 @@ Connect agents (live logging)
   disconnect <agent> [--yes]              Remove DevContinuity's hooks/MCP/telemetry from an agent
                                           agents: gemini-cli, cursor, windsurf, antigravity, claude-code, codex,
                                           qwen-code, copilot-cli, kiro (experimental)
+  connect --server <url> [--token <token>] [--summaries|--full] [--private <patterns>]
+                                          Connect this machine to a company DevContinuity server (hooks, live
+                                          capture and OTLP exporters post there with your personal connector token)
+  disconnect --server                     Disconnect from the company server and point exporters back to localhost
 Safety
   backup [--with-archives] [--note <text>]
   token                                   Show where the local API token is stored
@@ -104,6 +111,64 @@ async function main() {
     return;
   }
 
+  if ((command === 'connect' || command === 'disconnect') && flags.server !== undefined) {
+    const { retargetTelemetryForConnector } = await import('../src/server/live/connect');
+    if (command === 'disconnect') {
+      const existed = clearConnectorConfig();
+      const r = retargetTelemetryForConnector(null);
+      console.log(existed ? `Disconnected from the company server.\nConnector settings removed: ${connectorConfigPath()}` : 'This machine was not connected to a company server.');
+      if (r.updated.length) console.log(`OpenTelemetry exporters pointed back to localhost: ${r.updated.join(', ')}`);
+      return;
+    }
+    if (typeof flags.server !== 'string' || !flags.server.trim()) throw new Error('Usage: connect --server <https://ai.company.com> [--token <token>]');
+    const serverUrl = normalizeServerUrl(flags.server);
+    let token = typeof flags.token === 'string' ? flags.token.trim() : process.env.DEVCONTINUITY_CONNECTOR_TOKEN?.trim() || '';
+    if (!token) {
+      const tokensUrl = `${serverUrl}/settings?tab=tokens`;
+      try {
+        const opener = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', tokensUrl]] : process.platform === 'darwin' ? ['open', [tokensUrl]] : ['xdg-open', [tokensUrl]];
+        spawn(opener[0] as string, opener[1] as string[], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      } catch {
+        /* opening the browser is optional */
+      }
+      console.log(`Create a personal API token of kind "Connector" at:\n  ${tokensUrl}`);
+      if (process.stdin.isTTY) {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        token = (await new Promise<string>((resolve) => rl.question('Paste the connector token: ', resolve))).trim();
+        rl.close();
+      }
+    }
+    if (!token) throw new Error('A personal connector token is required. Create one in Settings → API tokens (kind Connector) or pass --token.');
+    validateConnectorToken(token);
+    const authRes = await fetch(`${serverUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    const auth = (await authRes.json().catch(() => ({}))) as { mode?: string; authenticated?: boolean; user?: { email?: string; name?: string; breakglass?: boolean }; error?: string };
+    if (!authRes.ok || !auth.authenticated) throw new Error(auth.error ?? `The company server refused the token (${authRes.status}).`);
+    if (auth.mode !== 'server') throw new Error('That URL is not a DevContinuity company server.');
+    if (auth.user?.breakglass) throw new Error('Use a personal connector token, not the break-glass admin token.');
+    const policyRes = await fetch(`${serverUrl}/api/connector/policy`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    const policy = (await policyRes.json().catch(() => ({}))) as { effectiveMode?: 'summaries' | 'full'; tokenKind?: string; error?: string };
+    if (!policyRes.ok) throw new Error(policy.error ?? `The company server refused the connector (${policyRes.status}).`);
+    if (policy.tokenKind && policy.tokenKind !== 'connector') throw new Error('Create an API token of kind "Connector" for this machine (Settings → API tokens).');
+    let effectiveMode: 'summaries' | 'full' = policy.effectiveMode === 'summaries' ? 'summaries' : 'full';
+    if (flags.summaries || flags.full) {
+      const mode = flags.summaries ? 'summaries' : 'full';
+      const put = await fetch(`${serverUrl}/api/connector/preferences`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }), signal: AbortSignal.timeout(15_000) });
+      const out = (await put.json().catch(() => ({}))) as { effectiveMode?: 'summaries' | 'full'; error?: string };
+      if (!put.ok) throw new Error(out.error ?? `The company server refused the preference (${put.status}).`);
+      effectiveMode = out.effectiveMode === 'summaries' ? 'summaries' : 'full';
+    }
+    const existing = readConnectorConfig();
+    const added = typeof flags.private === 'string' ? flags.private.split(/[;,]/).map((x) => x.trim()).filter(Boolean) : [];
+    const privateProjects = [...new Set([...(existing?.privateProjects ?? []), ...added])].slice(0, 200);
+    const config = writeConnectorConfig({ serverUrl, token, privacy: { mode: effectiveMode }, privateProjects });
+    const retarget = retargetTelemetryForConnector(config);
+    console.log(`Connected to ${serverUrl} as ${auth.user?.email ?? auth.user?.name ?? 'user'} (capture: ${effectiveMode}).`);
+    console.log(`Token stored in ${connectorConfigPath()} (owner-only permissions).`);
+    if (privateProjects.length) console.log(`Private projects (never uploaded): ${privateProjects.join(', ')}`);
+    console.log('Hooks, live capture and OTLP exporters now post to the company server.');
+    if (retarget.updated.length) console.log(`Updated OpenTelemetry exporter configs: ${retarget.updated.join(', ')}`);
+    return;
+  }
   if (command === 'connect' || command === 'disconnect') {
     const { CONNECT_AGENTS, applyConnect, planConnect } = await import('../src/server/live/connect');
     const agent = positional[0] as (typeof CONNECT_AGENTS)[number];

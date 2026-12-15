@@ -151,6 +151,16 @@ break-glass admin token for emergencies. Decisions are routed to the department 
 assigned approver, or admins). See [DEPLOY-AWS.md](DEPLOY-AWS.md) for setup and environment
 variables.
 
+## Connecting a machine to a company server
+
+With server mode, create a personal API token of kind **Connector** in **Settings → API tokens**
+and run `devcontinuity connect --server https://ai.company.com --token <token>` on the employee
+machine. Hooks, MCP logs and OpenTelemetry exporters then post to the company server (attributed to
+that user) instead of localhost. Add `--summaries` to send summaries only, or
+`--private "**/my-private-project/**"` so matching folders never leave the machine. `devcontinuity
+disconnect --server` removes it. The privacy policy is managed in **Settings → Connector**; agents
+can also use the remote MCP endpoint `https://ai.company.com/api/mcp` with the same personal token.
+
 ## Troubleshooting
 
 | Problem | Fix |

@@ -21,6 +21,8 @@ export async function audit(actor: string, action: string, target?: string | nul
       actorTokenId = ctx.actor.tokenId ?? null;
     } else if (ctx.actor.kind === 'breakglass') {
       actorText = 'break-glass';
+    } else if (ctx.actor.kind === 'run') {
+      actorText = ctx.actor.label;
     }
   }
   await prisma()

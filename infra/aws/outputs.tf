@@ -13,6 +13,15 @@ output "app_secret_arn" {
   value       = aws_secretsmanager_secret.app.arn
 }
 
+output "runner_secret_arn" {
+  description = "Secrets Manager secret for isolated agent runs (AI provider keys and git token); fill it in after the first apply."
+  value       = aws_secretsmanager_secret.runner.arn
+}
+
+output "runner_task_definition_arn" {
+  value = aws_ecs_task_definition.runner.arn
+}
+
 output "files_bucket" {
   value = aws_s3_bucket.files.bucket
 }
