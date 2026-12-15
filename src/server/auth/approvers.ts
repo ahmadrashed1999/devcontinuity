@@ -12,10 +12,11 @@ export interface ApproverInput {
 /**
  * Routes a DecisionRequest to one person:
  *  1. the named approver, if given and active;
- *  2. the human linked to the role (Role.userId, when the role is a human seat);
- *  3. the department head: an active user with a "manager" membership in that department
+ *  2. a human head/CEO seat linked to the role that raised it (Role.userId);
+ *  3. a human head seat of the department, if one exists;
+ *  4. the department head: an active user with a "manager" membership in that department
  *     (a company-wide manager counts), preferring a department-specific manager;
- *  4. otherwise null = admins answer ("else to admins").
+ *  5. otherwise null = admins answer ("else to admins").
  */
 export async function resolveApprover(input: ApproverInput): Promise<string | null> {
   const db = prisma();
@@ -23,8 +24,8 @@ export async function resolveApprover(input: ApproverInput): Promise<string | nu
     const named = await db.user.findFirst({ where: { id: input.namedUserId, status: 'active' }, select: { id: true } });
     if (named) return named.id;
   }
-  const role = input.fromRoleKey ? (await db.role.findUnique({ where: { key: input.fromRoleKey } })) as ({ id: string; departmentId: string; userId?: string | null } | null) : null;
-  if (role && typeof role.userId === 'string' && role.userId) {
+  const role = input.fromRoleKey ? (await db.role.findUnique({ where: { key: input.fromRoleKey } })) as ({ id: string; departmentId: string; level: string; kind: string; userId?: string | null } | null) : null;
+  if (role && role.kind === 'human' && (role.level === 'head' || role.level === 'ceo') && typeof role.userId === 'string' && role.userId) {
     const linked = await db.user.findFirst({ where: { id: role.userId, status: 'active' }, select: { id: true } });
     if (linked) return linked.id;
   }
@@ -35,6 +36,15 @@ export async function resolveApprover(input: ApproverInput): Promise<string | nu
   }
   if (!departmentId && role) departmentId = role.departmentId;
   if (!departmentId) return null;
+  const humanHead = await db.role.findFirst({
+    where: { departmentId, level: 'head', kind: 'human', enabled: true, userId: { not: null } },
+    orderBy: { sort: 'asc' },
+    select: { userId: true },
+  });
+  if (humanHead?.userId) {
+    const linked = await db.user.findFirst({ where: { id: humanHead.userId, status: 'active' }, select: { id: true } });
+    if (linked) return linked.id;
+  }
   const managers = await db.membership.findMany({
     where: {
       level: 'manager',

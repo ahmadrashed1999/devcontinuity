@@ -360,14 +360,16 @@ model ChatThread {
 }
 
 model ChatMessage {
-  id        String     @id @default(cuid())
-  threadId  String
-  role      String
-  content   String
-  sources   String?
-  model     String?
-  createdAt DateTime   @default(now())
-  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  id           String     @id @default(cuid())
+  threadId     String
+  role         String
+  content      String
+  sources      String?
+  model        String?
+  /// In server mode: the signed-in person who wrote a "user" message (humans share threads with agents).
+  authorUserId String?
+  createdAt    DateTime   @default(now())
+  thread       ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
 }
@@ -411,6 +413,10 @@ model Role {
   titleAr         String
   /// ceo | head | worker
   level           String
+  /// agent | human: a human seat is filled by a person (userId) and waits for them in the inbox.
+  kind            String     @default("agent")
+  /// The person filling a human seat (User.id), null for agents.
+  userId          String?
   reportsToKey    String?
   /// api | claude-code | codex | opencode
   executor        String     @default("api")
@@ -426,6 +432,8 @@ model Role {
   updatedAt       DateTime   @updatedAt
   department      Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   runs            Run[]
+
+  @@index([userId])
 }
 
 model Order {
@@ -709,4 +717,37 @@ model RateLimitBucket {
   windowStart DateTime
   count       Int
   updatedAt   DateTime @updatedAt
+}
+
+// ======================= Phase 5: humans and agents together =======================
+
+model InboxMention {
+  id        String    @id @default(cuid())
+  userId    String
+  threadId  String?
+  messageId String?
+  snippet   String?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([userId, readAt])
+}
+
+model OutboundNotification {
+  id            String    @id @default(cuid())
+  /// slack | teams | email
+  channel       String
+  /// "company" or the recipient User.id
+  recipient     String
+  /// Redacted JSON payload (never contains webhook URLs or secrets).
+  payload       String
+  /// pending | sending | sent | failed
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt])
 }

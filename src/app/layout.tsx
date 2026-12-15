@@ -9,6 +9,7 @@ import { ensureDb } from '@/server/db';
 import { isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
 import { getPageAuth } from '@/server/auth/page-auth';
+import { getInboxCounts } from '@/server/inbox';
 import './globals.css';
 
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
@@ -31,12 +32,13 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     const error = pageAuth.reason === 'not_invited' ? 'not_invited' : pageAuth.reason === 'disabled' ? 'disabled' : '';
     redirect(error ? `/signin?error=${error}` : `/signin?next=${encodeURIComponent(pageAuth.pathname || '/')}`);
   }
+  const inboxCount = pageAuth?.mode === 'server' && pageAuth.actor?.kind === 'user' && pageAuth.actor.userId ? (await getInboxCounts(pageAuth.actor.userId).catch(() => ({ total: 0 }))).total : 0;
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`dark ${inter.variable} ${tajawal.variable} ${mono.variable} h-full`}>
       {/* browser extensions (Grammarly) add attributes to body before hydration */}
       <body className="min-h-full" suppressHydrationWarning>
         <LangProvider lang={lang}>
-          <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()} auth={pageAuth?.mode === 'server' ? pageAuth.auth : null} perms={pageAuth?.mode === 'server' ? pageAuth.permissions : null}>
+          <Shell t={dict(lang)} lang={lang} aiOrg={aiOrg} demo={isDemo()} auth={pageAuth?.mode === 'server' ? pageAuth.auth : null} perms={pageAuth?.mode === 'server' ? pageAuth.permissions : null} server={pageAuth?.mode === 'server'} inboxCount={inboxCount}>
             {children}
           </Shell>
         </LangProvider>

@@ -12,7 +12,7 @@ import { KillSwitch, NotificationBell } from './common';
 type ShellAuth = { label: string; name?: string; email?: string; isAdmin: boolean; breakglass?: boolean } | null;
 type ShellPerms = { admin: boolean; people: boolean; org: boolean; costs: boolean; audit: boolean; tokens: boolean; write: boolean } | null;
 
-type NavGroup = { group: keyof Dict; items: { href: string; key: keyof Dict; icon: typeof LayoutDashboard; exact?: boolean }[] };
+type NavGroup = { group: keyof Dict; items: { href: string; key: keyof Dict; icon: typeof LayoutDashboard; exact?: boolean; badge?: number }[] };
 
 /** Core product: every agent's work, captured, searchable and continuable. */
 const CORE_NAV: NavGroup[] = [
@@ -63,8 +63,15 @@ const ORG_NAV: NavGroup = { group: 'aiOrg', items: [
   { href: '/activity', key: 'activity', icon: Activity },
 ] };
 
-export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null, children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; children: ReactNode }) {
-  const NAV = aiOrg ? [...CORE_NAV, ORG_NAV] : CORE_NAV;
+export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null, server = false, inboxCount = 0, children }: { t: Dict; lang: Lang; aiOrg: boolean; demo?: boolean; auth?: ShellAuth; perms?: ShellPerms; server?: boolean; inboxCount?: number; children: ReactNode }) {
+  const baseNav = server
+    ? CORE_NAV.map((g) =>
+        g.group === 'overviewGroup'
+          ? { ...g, items: [...g.items.slice(0, 1), { href: '/inbox', key: 'inbox' as const, icon: Inbox, badge: inboxCount }, ...g.items.slice(1)] }
+          : g,
+      )
+    : CORE_NAV;
+  const NAV = aiOrg ? [...baseNav, ORG_NAV] : baseNav;
   const pathname = usePathname();
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -116,7 +123,8 @@ export function Shell({ t, lang, aiOrg, demo = false, auth = null, perms = null,
             return (
               <Link key={it.href} href={it.href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} className={cn('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors lg:py-1.5', active ? 'bg-primary/15 text-white' : 'text-slate-400 hover:bg-secondary/60 hover:text-slate-200')}>
                 <Icon className={cn('size-4 shrink-0', active ? 'text-primary' : '')} />
-                {t[it.key]}
+                <span className="min-w-0 flex-1 truncate">{t[it.key]}</span>
+                {!!it.badge && <span className="rounded-full bg-warning/20 px-1.5 text-[10px] font-semibold text-warning tabular-nums">{it.badge}</span>}
               </Link>
             );
           })}

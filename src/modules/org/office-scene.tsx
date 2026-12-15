@@ -26,6 +26,8 @@ export interface SceneEmployee {
   unread: boolean;
   isHead?: boolean;
   isCeo?: boolean;
+  human?: boolean;
+  presence?: 'online' | 'away' | null;
 }
 
 export interface SceneApi {
@@ -376,12 +378,13 @@ function FocusCamera({ floor, focus }: { floor: Floor; focus: { x: number; y: nu
   return null;
 }
 
-function SimulationRunner({ sim, floor, employees, floorMeta, cameraMode, hovered, ownerRef, keysRef, onSelect, onPositions, onTick, onHoverEmployee }: {
+function SimulationRunner({ sim, floor, employees, floorMeta, cameraMode, hovered, ownerRef, keysRef, onSelect, onPositions, onTick, onHoverEmployee, t }: {
   sim: Simulation;
   floor: Floor;
   employees: SceneEmployee[];
   floorMeta: { avatar: AvatarConfig; lang: 'en' | 'ar' };
   cameraMode: 'overview' | 'follow';
+  t: Dict;
   hovered: string | null;
   ownerRef: RefObject<{ x: number; y: number; facing: number; path: Point[]; pathIndex: number; moving: boolean; drinkUntil: number }>;
   keysRef: RefObject<Set<string>>;
@@ -515,7 +518,7 @@ function SimulationRunner({ sim, floor, employees, floorMeta, cameraMode, hovere
   return (
     <>
       {employees.map((emp) => {
-        const look = characterLookFor(emp.key, emp.departmentKey);
+        const look = characterLookFor(emp.human ? `${emp.key}:human` : emp.key, emp.departmentKey);
         const agent = sim.agents[emp.key];
         if (!agent) return null;
         const live = {
@@ -541,7 +544,7 @@ function SimulationRunner({ sim, floor, employees, floorMeta, cameraMode, hovere
               look={look}
               pose={agent.pose}
               live={live}
-              label={nameOf(floorMeta.lang, emp)}
+              label={`${nameOf(floorMeta.lang, emp)}${emp.human ? ` · ${t.officeHumanLabel} · ${emp.presence === 'online' ? t.officePresenceOnline : t.officePresenceAway}` : ''}`}
               showLabel={hovered === emp.key || near.has(emp.key)}
               bubble={agent.bubble}
               unread={emp.unread}
@@ -741,6 +744,7 @@ export default function OfficeScene(props: OfficeSceneProps) {
         floor={floor}
         employees={employees}
         floorMeta={{ avatar, lang: props.lang }}
+        t={props.t}
         cameraMode={cameraMode}
         hovered={hovered}
         ownerRef={ownerRef}

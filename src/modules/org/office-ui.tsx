@@ -38,6 +38,10 @@ export interface OfficeRole {
   title: string;
   titleAr: string;
   level: string;
+  kind?: 'agent' | 'human';
+  userId?: string | null;
+  user?: { id: string; name: string; email: string } | null;
+  presence?: 'online' | 'away' | null;
   reportsToKey: string | null;
   executor: string;
   modelRoute: string;
@@ -97,10 +101,14 @@ interface ChatMessage {
   content: string;
   model: string | null;
   at: string;
+  authorUserId?: string | null;
+  authorName?: string | null;
+  authorEmail?: string | null;
 }
 
+interface DirectoryUser { id: string; name: string; email: string }
 interface RoleDetail {
-  role: { id: string; key: string; title: string; titleAr: string; level: string; instructions: string; autonomy: string; executor: string; modelRoute: string; reportsToKey: string | null; enabled: boolean; departmentKey: string; departmentName: string };
+  role: { id: string; key: string; title: string; titleAr: string; level: string; kind?: 'agent' | 'human'; userId?: string | null; user?: DirectoryUser | null; presence?: 'online' | 'away' | null; instructions: string; autonomy: string; executor: string; modelRoute: string; reportsToKey: string | null; enabled: boolean; departmentKey: string; departmentName: string };
   files: OfficeFile[];
   tasks: OfficeTask[];
   chat: { threadId: string | null; messages: ChatMessage[] };
@@ -168,6 +176,7 @@ const WORK_KEY: Record<string, keyof Dict> = {
   qa: 'officeStatusQa',
   security_review: 'officeStatusSecurity',
   owner_review: 'officeStatusOwnerReview',
+  waiting_human: 'officeStatusWaitingHuman',
   done: 'officeStatusDone',
   rejected: 'officeStatusRejected',
   failed: 'officeStatusFailed',
@@ -351,15 +360,19 @@ function Floor2D({
         const role = byKey.get(desk.roleKey);
         if (!role) return null;
         const color = STATUS_COLOR[role.status];
-        const label = fill(t.officeDesk as string, { name: roleName(t, lang, role), role: role.key, status: t[STATUS_KEY[role.status]] as string });
+        const human = role.kind === 'human';
+        const label = `${fill(t.officeDesk as string, { name: roleName(t, lang, role), role: role.key, status: t[STATUS_KEY[role.status]] as string })} · ${human ? t.officeHumanLabel : t.officeAgentLabel}${human ? ` (${role.presence === 'online' ? t.officePresenceOnline : t.officePresenceAway})` : ''}`;
         return (
           <g key={desk.roleKey} {...click(() => onSelect(role.key))} aria-label={label}>
             <title>{label}</title>
-            <circle cx={desk.seat.x} cy={desk.seat.y} r={0.28} fill="#111827" stroke="#334155" strokeWidth={0.05} />
-            <rect x={desk.x} y={desk.y} width={desk.w} height={desk.h} rx={0.14} fill="#f5f0e6" stroke="#a8a29e" strokeWidth={0.05} />
+            <circle cx={desk.seat.x} cy={desk.seat.y} r={0.28} fill="#111827" stroke={human ? '#38bdf8' : '#334155'} strokeWidth={human ? 0.1 : 0.05} />
+            <rect x={desk.x} y={desk.y} width={desk.w} height={desk.h} rx={0.14} fill={human ? '#dbeafe' : '#f5f0e6'} stroke={human ? '#0284c7' : '#a8a29e'} strokeWidth={human ? 0.08 : 0.05} />
             <rect x={desk.x + 0.12} y={desk.y + 0.1} width={0.5} height={0.35} rx={0.05} fill="#0f172a" />
-            <rect x={desk.x + 0.18} y={desk.y + 0.15} width={0.38} height={0.24} rx={0.03} fill={color} opacity={0.6} />
-            <circle cx={desk.x + desk.w - 0.2} cy={desk.y + 0.2} r={0.12} fill={color} />
+            <rect x={desk.x + 0.18} y={desk.y + 0.15} width={0.38} height={0.24} rx={0.03} fill={human ? '#0ea5e9' : color} opacity={0.6} />
+            <circle cx={desk.x + desk.w - 0.2} cy={desk.y + 0.2} r={0.12} fill={human ? (role.presence === 'online' ? '#22c55e' : '#64748b') : color} />
+            {human && (
+              <text x={desk.x + desk.w - 1.15} y={desk.y + 0.42} fontSize={0.42} fill="#0369a1" fontWeight={700}>H</text>
+            )}
           </g>
         );
       })}
@@ -371,7 +384,13 @@ function Floor2D({
         if (key === '__owner') return <circle key={key} cx={p.x} cy={p.y} r={0.55} fill="#fbbf24" stroke="#78350f" strokeWidth={0.08} />;
         const role = byKey.get(key);
         if (!role) return null;
-        return <circle key={key} cx={p.x} cy={p.y} r={0.48} fill={STATUS_COLOR[role.status]} stroke="#0f172a" strokeWidth={0.07} />;
+        const human = role.kind === 'human';
+        return (
+          <g key={key}>
+            <circle cx={p.x} cy={p.y} r={0.48} fill={STATUS_COLOR[role.status]} stroke={human ? '#f8fafc' : '#0f172a'} strokeWidth={human ? 0.12 : 0.07} />
+            {human && <circle cx={p.x + 0.32} cy={p.y - 0.32} r={0.13} fill={role.presence === 'online' ? '#22c55e' : '#64748b'} stroke="#fff" strokeWidth={0.04} />}
+          </g>
+        );
       })}
       {board && <text x={board.x + 0.2} y={board.y + 1} fontSize={0.34} fill="#fcd34d">{t.officeWaiting}</text>}
       {coffee && <text x={coffee.x - 1.2} y={coffee.y + 1.2} fontSize={0.3} fill="#7dd3fc">{t.officeLounge}</text>}
@@ -604,6 +623,9 @@ function RouteInput({ value, onChange, disabled, title }: { value: string; onCha
 
 function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged }: { departments: OfficeDepartment[]; t: Dict; lang: 'en' | 'ar'; defaultDepartment: string | null; onClose: () => void; onChanged: () => Promise<void> | void }) {
   const [departmentKey, setDepartmentKey] = useState(defaultDepartment ?? departments[0]?.key ?? '');
+  const [seatKind, setSeatKind] = useState<'agent' | 'human'>('agent');
+  const [userId, setUserId] = useState('');
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [title, setTitle] = useState('');
   const [titleAr, setTitleAr] = useState('');
   const [instructions, setInstructions] = useState(t.officeHireDefaultInstructions as string);
@@ -613,6 +635,9 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ users: DirectoryUser[] }>('people/directory').then((r) => setUsers(r.users)).catch(() => setUsers([]));
+  }, []);
   const dept = departments.find((d) => d.key === departmentKey);
   const reportsOptions = useMemo(() => {
     const list = (dept?.roles ?? []).map((r) => ({ key: r.key, title: roleName(t, lang, r) }));
@@ -624,11 +649,31 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
       setErr(t.officeHireRequired as string);
       return;
     }
+    if (seatKind === 'human' && !userId) {
+      setErr(users.length === 0 ? (t.officeNoUsers as string) : (t.officeLinkedUserRequired as string));
+      return;
+    }
     setBusy(true);
     setErr(null);
     try {
       const key = slugKey(title, departmentKey);
-      await api('roles', { method: 'POST', json: { key, departmentId: dept?.id, title: title.trim(), titleAr: titleAr.trim() || title.trim(), instructions, level, reportsToKey: reportsTo || null, modelRoute: 'worker', autonomy: 'L1', executor } });
+      await api('roles', {
+        method: 'POST',
+        json: {
+          key,
+          departmentId: dept?.id,
+          title: title.trim(),
+          titleAr: titleAr.trim() || title.trim(),
+          instructions,
+          level,
+          reportsToKey: reportsTo || null,
+          modelRoute: 'worker',
+          autonomy: 'L1',
+          executor: seatKind === 'human' ? 'api' : executor,
+          kind: seatKind,
+          ...(seatKind === 'human' ? { userId } : {}),
+        },
+      });
       setMsg(fill(t.officeHireDone as string, { name: title }));
       await onChanged();
       setTimeout(onClose, 600);
@@ -648,6 +693,25 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
             {departments.map((d) => <option key={d.key} value={d.key}>{deptName(lang, d)}</option>)}
           </select>
         </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs text-muted-foreground">{t.officeSeatKind}</span>
+            <select value={seatKind} onChange={(e) => { setSeatKind(e.target.value === 'human' ? 'human' : 'agent'); setUserId(''); }} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+              <option value="agent">{t.officeSeatAgent}</option>
+              <option value="human">{t.officeSeatHuman}</option>
+            </select>
+          </label>
+          {seatKind === 'human' ? (
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs text-muted-foreground">{t.officeLinkedUser}</span>
+              <select value={userId} onChange={(e) => setUserId(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                <option value="">—</option>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+              </select>
+            </label>
+          ) : <div />}
+        </div>
+        {seatKind === 'human' && users.length === 0 && <p className="text-xs text-muted-foreground">{t.officeNoUsers}</p>}
         <label className="block text-sm">
           <span className="mb-1 block text-xs text-muted-foreground">{t.officeHireTitleEn}</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm" />
@@ -672,14 +736,18 @@ function HirePanel({ departments, t, lang, defaultDepartment, onClose, onChanged
             </select>
           </label>
         </div>
-        <div className="block text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
-          <AgentSelect t={t} value={executor} onChange={setExecutor} />
-        </div>
-        <label className="block text-sm">
-          <span className="mb-1 block text-xs text-muted-foreground">{t.officeInstructions}</span>
-          <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={7} dir="auto" className="w-full rounded-lg border border-border bg-background p-2 font-mono text-xs" />
-        </label>
+        {seatKind === 'agent' && (
+          <>
+            <div className="block text-sm">
+              <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
+              <AgentSelect t={t} value={executor} onChange={setExecutor} />
+            </div>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs text-muted-foreground">{t.officeInstructions}</span>
+              <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={7} dir="auto" className="w-full rounded-lg border border-border bg-background p-2 font-mono text-xs" />
+            </label>
+          </>
+        )}
         {err && <p className="text-sm text-danger">{err}</p>}
         {msg && <p className="text-sm text-success">{msg}</p>}
         <button type="button" onClick={create} disabled={busy || !title.trim()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">
@@ -836,15 +904,29 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
   const [content, setContent] = useState('');
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: '', titleAr: '', instructions: '', autonomy: 'L1', executor: 'api', modelRoute: 'worker' });
+  const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [form, setForm] = useState({ title: '', titleAr: '', instructions: '', autonomy: 'L1', executor: 'api', modelRoute: 'worker', kind: 'agent' as 'agent' | 'human', userId: '' });
   const endRef = useRef<HTMLDivElement>(null);
   const role = roles.find((r) => r.key === roleKey);
+
+  useEffect(() => {
+    api<{ users: DirectoryUser[] }>('people/directory').then((r) => setUsers(r.users)).catch(() => setUsers([]));
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const d = await api<RoleDetail>(`office/${roleKey}`);
       setDetail(d);
-      setForm({ title: d.role.title, titleAr: d.role.titleAr, instructions: d.role.instructions, autonomy: d.role.autonomy, executor: d.role.executor, modelRoute: d.role.modelRoute });
+      setForm({
+        title: d.role.title,
+        titleAr: d.role.titleAr,
+        instructions: d.role.instructions,
+        autonomy: d.role.autonomy,
+        executor: d.role.executor,
+        modelRoute: d.role.modelRoute,
+        kind: d.role.kind === 'human' ? 'human' : 'agent',
+        userId: d.role.userId ?? '',
+      });
       setErr(null);
     } catch (e) {
       setErr(errorText(t, e));
@@ -899,11 +981,15 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
   };
   const saveProfile = async () => {
     if (!role) return;
+    if (form.kind === 'human' && !form.userId) {
+      setErr(users.length === 0 ? (t.officeNoUsers as string) : (t.officeLinkedUserRequired as string));
+      return;
+    }
     setBusy(true);
     setErr(null);
     setMsg(null);
     try {
-      await api(`roles/${role.id}`, { method: 'PATCH', json: form });
+      await api(`roles/${role.id}`, { method: 'PATCH', json: { ...form, userId: form.kind === 'human' ? form.userId : undefined } });
       setMsg(t.officeSaved);
       await load();
       onChanged();
@@ -1003,26 +1089,48 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
               <input value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} dir="rtl" className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm" />
             </label>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted-foreground">{t.officeAutonomy}</span>
-              <select value={form.autonomy} onChange={(e) => setForm({ ...form, autonomy: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
-                {['L0', 'L1', 'L2', 'L3'].map((v) => <option key={v} value={v}>{v}</option>)}
+              <span className="mb-1 block text-xs text-muted-foreground">{t.officeSeatKind}</span>
+              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value === 'human' ? 'human' : 'agent' })} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                <option value="agent">{t.officeSeatAgent}</option>
+                <option value="human">{t.officeSeatHuman}</option>
               </select>
             </label>
-            <div className="block text-sm">
-              <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
-              <AgentSelect t={t} value={form.executor} onChange={(v) => setForm({ ...form, executor: v })} />
-            </div>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs text-muted-foreground">{t.officeModel}</span>
-              <RouteInput value={form.modelRoute} onChange={(v) => setForm({ ...form, modelRoute: v })} disabled={form.executor !== 'api'} title={form.executor !== 'api' ? (t.officeModelOnlyApi as string) : undefined} />
-            </label>
+            {form.kind === 'human' && (
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">{t.officeLinkedUser}</span>
+                <select value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                  <option value="">—</option>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                </select>
+              </label>
+            )}
           </div>
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">{t.officeInstructions}</span>
-            <textarea value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} rows={12} dir="auto" className="w-full rounded-lg border border-border bg-background p-2 font-mono text-xs leading-relaxed" />
-          </label>
+          {form.kind === 'agent' && (
+            <>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs text-muted-foreground">{t.officeAutonomy}</span>
+                  <select value={form.autonomy} onChange={(e) => setForm({ ...form, autonomy: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                    {['L0', 'L1', 'L2', 'L3'].map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </label>
+                <div className="block text-sm">
+                  <span className="mb-1 block text-xs text-muted-foreground">{t.officeExecutor}</span>
+                  <AgentSelect t={t} value={form.executor} onChange={(v) => setForm({ ...form, executor: v })} />
+                </div>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs text-muted-foreground">{t.officeModel}</span>
+                  <RouteInput value={form.modelRoute} onChange={(v) => setForm({ ...form, modelRoute: v })} disabled={form.executor !== 'api'} title={form.executor !== 'api' ? (t.officeModelOnlyApi as string) : undefined} />
+                </label>
+              </div>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs text-muted-foreground">{t.officeInstructions}</span>
+                <textarea value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} rows={12} dir="auto" className="w-full rounded-lg border border-border bg-background p-2 font-mono text-xs leading-relaxed" />
+              </label>
+            </>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={saveProfile} disabled={busy} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white disabled:opacity-50">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {t.officeSaveRules}
@@ -1095,8 +1203,9 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
             {detail.chat.messages.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t.officeChatEmpty}</p>}
             {detail.chat.messages.map((m) => (
               <div key={m.id} className={cn('max-w-[90%]', m.role === 'user' ? 'ms-auto' : '')}>
+                {m.authorName && <div className={cn('mb-0.5 text-[10px] text-muted-foreground', m.role === 'user' ? 'text-end' : '')}>{m.authorName}</div>}
                 <div className={cn('rounded-lg px-2.5 py-1.5 text-sm', m.role === 'user' ? 'bg-primary/20 text-slate-100' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
-                {m.model && <div className="text-[10px] text-slate-500">{m.model}</div>}
+                {m.model && <div className="text-[10px] text-slate-500">{m.model === 'human' ? (m.authorName ?? t.officeHumanLabel) : m.model}</div>}
               </div>
             ))}
             {busy && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {t.officeThinking}</div>}
@@ -1431,6 +1540,7 @@ function TeamChatTab({ t }: { t: Dict }) {
         {messages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t.officeChatEmpty}</p>}
         {messages.map((m) => (
           <div key={m.id} className={cn('max-w-[85%]', m.role === 'user' ? 'ms-auto' : '')}>
+            {m.role === 'user' && m.authorName && <div className="mb-0.5 text-end text-[10px] text-muted-foreground">{m.authorName}</div>}
             <div className={cn('rounded-xl px-3 py-2 text-sm', m.role === 'user' ? 'bg-primary/20 text-slate-100' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
             {m.model && <div className="mt-0.5 text-[10px] text-slate-500">{m.model}</div>}
           </div>
@@ -1458,9 +1568,11 @@ function WaitingTab({ decisions, t }: { decisions: Decision[]; t: Dict }) {
 }
 
 // ---------------- root ----------------
-export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar'; initial: { seeded: boolean; roles: OfficeRole[]; departments: OfficeDepartment[]; formerRoles?: OfficeRole[]; pending: number; decisions: Decision[]; killSwitch?: boolean } }) {
+export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict; lang: 'en' | 'ar'; initial: { seeded: boolean; roles: OfficeRole[]; departments: OfficeDepartment[]; formerRoles?: OfficeRole[]; pending: number; decisions: Decision[]; killSwitch?: boolean }; twoDThreshold?: number }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('floor');
+  const [floorDept, setFloorDept] = useState(() => initial.departments.find((d) => d.key === 'office')?.key ?? initial.departments[0]?.key ?? '');
+  const [searchQuery, setSearchQuery] = useState('');
   const [roles, setRoles] = useState<OfficeRole[]>(initial.roles);
   const [departments, setDepartments] = useState<OfficeDepartment[]>(initial.departments);
   const [formerRoles, setFormerRoles] = useState<OfficeRole[]>(initial.formerRoles ?? []);
@@ -1498,9 +1610,15 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
   const sceneApi = useRef<{ walkTo: (x: number, y: number) => void; interact: () => void } | null>(null);
 
   // The 5 s poll returns a new departments array each time; rebuilding the floor on it recreated the simulation and reset everyone to their desks, so key it on the layout only.
-  const floorKey = departments.map((d) => `${d.key}:${d.name}:${d.nameAr}:${d.roles.map((r) => r.key).join(',')}`).join('|');
-  const floor = useMemo(() => buildFloor(departments.map((d) => ({ key: d.key, name: d.name, nameAr: d.nameAr, roles: d.roles.map((r) => ({ key: r.key })) }))), [floorKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const twoD = useFloorSimulation(floor, roles, lite, reducedMotion, view === '2d' || webgl === false, enterKeys);
+  const activeFloorDept = departments.some((d) => d.key === floorDept) ? floorDept : (departments.find((d) => d.key === 'office')?.key ?? departments[0]?.key ?? '');
+  const floorSource = useMemo(() => {
+    const one = departments.filter((d) => d.key === activeFloorDept);
+    return one.length ? one : departments;
+  }, [departments, activeFloorDept]);
+  const floorRoles = useMemo(() => (floorSource.length === 1 && floorSource[0]?.key === activeFloorDept ? roles.filter((r) => r.departmentKey === activeFloorDept) : roles), [roles, floorSource, activeFloorDept]);
+  const floorKey = floorSource.map((d) => `${d.key}:${d.name}:${d.nameAr}:${d.roles.map((r) => r.key).join(',')}`).join('|');
+  const floor = useMemo(() => buildFloor(floorSource.map((d) => ({ key: d.key, name: d.name, nameAr: d.nameAr, roles: d.roles.map((r) => ({ key: r.key })) }))), [floorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const twoD = useFloorSimulation(floor, floorRoles, lite, reducedMotion, view === '2d' || webgl === false, enterKeys);
   const shownPositions = view === '2d' || webgl === false ? twoD : positions;
   const unread = (r: OfficeRole) => !!r.lastReplyAt && (!read[r.key] || new Date(r.lastReplyAt).getTime() > new Date(read[r.key]).getTime());
 
@@ -1517,11 +1635,13 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
     setWebgl(detectWebGL());
     setReducedMotion(reduce);
     setLite(savedLite || reduce);
-    if (saved === '3d') setView('3d');
+    // Above the configured seat count, the 2D floor is the default (the user can still switch to 3D).
+    if (saved === '3d' && initial.roles.length <= twoDThreshold) setView('3d');
     setAvatar(readJson<AvatarConfig>('dc.office.avatar', DEFAULT_AVATAR));
     setRead(readJson<Record<string, string>>('dc.office.read', {}));
     setHelpOpen(readJson<string>('dc.office.help', 'shown') !== 'hidden');
-    if (saved === '3d') setSceneMounted(true);
+    if (saved === '3d' && initial.roles.length <= twoDThreshold) setSceneMounted(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectView = (v: '2d' | '3d') => {
@@ -1680,6 +1800,23 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
     setCameraMode('overview');
     setFocus({ x, y, nonce: Date.now() });
   };
+  const jumpToRole = (r: OfficeRole) => {
+    setFloorDept(r.departmentKey);
+    const dept = departments.find((d) => d.key === r.departmentKey);
+    if (dept) {
+      const f = buildFloor([{ key: dept.key, name: dept.name, nameAr: dept.nameAr, roles: dept.roles.map((x) => ({ key: x.key })) }]);
+      const desk = f.desks.find((d) => d.roleKey === r.key);
+      if (desk) focusAt(desk.seat.x, desk.seat.y);
+    }
+    openRole(r.key);
+    setSearchQuery('');
+  };
+  const searchMatches = searchQuery.trim()
+    ? roles.filter((r) => {
+        const q = searchQuery.trim().toLowerCase();
+        return [r.title, r.titleAr, r.key, r.departmentName, r.departmentNameAr, r.user?.name ?? '', r.user?.email ?? ''].some((v) => v.toLowerCase().includes(q));
+      }).slice(0, 8)
+    : [];
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: 'floor', label: t.officeFloor },
@@ -1692,7 +1829,7 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
 
   const scenes = useMemo(
     () =>
-      roles.map((r) => ({
+      floorRoles.map((r) => ({
         key: r.key,
         departmentKey: r.departmentKey,
         status: r.status,
@@ -1702,8 +1839,10 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
         unread: !!r.lastReplyAt && (!read[r.key] || new Date(r.lastReplyAt).getTime() > new Date(read[r.key]).getTime()),
         isHead: r.level === 'head',
         isCeo: r.level === 'ceo',
+        human: r.kind === 'human',
+        presence: r.presence ?? null,
       })),
-    [roles, read],
+    [floorRoles, read],
   );
 
   if (!initial.seeded && roles.length === 0) {
@@ -1745,6 +1884,32 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
 
       {tab === 'floor' && (
         <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-2 py-1.5">
+            <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>{t.officeChooseFloor}</span>
+              <select value={activeFloorDept} onChange={(e) => setFloorDept(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground" aria-label={t.officeChooseFloor}>
+                {departments.map((d) => <option key={d.key} value={d.key}>{deptName(lang, d)}</option>)}
+              </select>
+            </label>
+            <div className="relative min-w-48 flex-1">
+              <div className="flex items-center gap-1 rounded-md border border-border bg-background px-2">
+                <Search className="size-3.5 text-muted-foreground" />
+                <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t.officeFindSomeone} aria-label={t.officeFindSomeone} className="h-8 min-w-0 flex-1 bg-transparent text-xs outline-none" />
+              </div>
+              {searchQuery.trim() && (
+                <div className="absolute start-0 top-9 z-40 w-72 rounded-lg border border-border bg-card p-1 shadow-2xl">
+                  {searchMatches.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t.officeNoMatch}</p>}
+                  {searchMatches.map((r) => (
+                    <button key={r.key} type="button" onClick={() => jumpToRole(r)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-xs text-slate-300 hover:bg-secondary">
+                      <span className="truncate">{roleName(t, lang, r)}</span>
+                      <span className="truncate text-[10px] text-muted-foreground">{r.departmentName}</span>
+                      {r.kind === 'human' && <span className="ms-auto rounded border border-cyan/40 px-1 text-[10px] text-cyan">{t.officeHumanLabel}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-2 py-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-slate-200"><AvatarBust config={avatar} size={22} /> {avatar.name || t.officeYou}</span>
             <div className="relative">
@@ -1825,10 +1990,10 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
               ) : null}
               {view === '2d' || webgl === false ? (
                 <div className="absolute inset-0">
-                  <Floor2D floor={floor} roles={roles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => setTab('waiting')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
+                  <Floor2D floor={floor} roles={floorRoles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => setTab('waiting')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
                 </div>
               ) : null}
-              {view === '3d' && webgl !== false && <MiniMap floor={floor} roles={roles} positions={shownPositions} t={t} onFocus={focusAt} />}
+              {view === '3d' && webgl !== false && <MiniMap floor={floor} roles={floorRoles} positions={shownPositions} t={t} onFocus={focusAt} />}
               {helpOpen && view === '3d' && webgl !== false && (
                 <div className="absolute bottom-3 end-3 z-10 w-64 rounded-lg border border-border bg-slate-950/90 p-3 text-xs text-slate-300 shadow-xl backdrop-blur">
                   <div className="mb-1 flex items-center justify-between gap-2 font-semibold text-white">
@@ -1864,6 +2029,12 @@ export function OfficeClient({ t, lang, initial }: { t: Dict; lang: 'en' | 'ar';
                     <button key={r.key} type="button" onClick={() => openRole(r.key)} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-start text-[11px] text-slate-300 hover:bg-secondary">
                       <span className="size-1.5 rounded-full" style={{ background: STATUS_COLOR[r.status] }} />
                       <span className="truncate">{roleName(t, lang, r)}</span>
+                      {r.kind === 'human' ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-cyan/40 px-1 text-[9px] text-cyan" title={r.presence === 'online' ? t.officePresenceOnline : t.officePresenceAway}>
+                          <span className={cn('size-1 rounded-full', r.presence === 'online' ? 'bg-success' : 'bg-muted-foreground')} />
+                          {t.officeHumanLabel}
+                        </span>
+                      ) : null}
                       {unread(r) && <span className="size-1.5 rounded-full bg-danger" />}
                       <span className="ms-auto text-[9px] text-muted-foreground">{r.open ? r.open : ''}</span>
                     </button>

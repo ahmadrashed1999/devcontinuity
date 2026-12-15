@@ -16,6 +16,7 @@ import { aiOrgEnabled } from '../src/server/features';
 import { isLocked, withLock } from '../src/server/lock';
 import { abortAll, activeCount, tick } from '../src/modules/org/server/engine';
 import { schedulerTick } from '../src/server/scheduler';
+import { processOutboundNotifications } from '../src/server/notify/outbound';
 import { seedOrg } from '../src/modules/org/server/seed';
 import { AutoSync } from '../src/server/sync/watcher';
 
@@ -59,12 +60,19 @@ async function main() {
   let stopping = false;
   const heartbeat = async () => setSetting('orchestrator', { pid: process.pid, at: new Date().toISOString(), active: activeCount() }).catch(() => undefined);
   await heartbeat();
+  const deliverNotifications = async () => {
+    const res = await withLock('outbound-notify', 25_000, () => processOutboundNotifications());
+    if (isLocked(res)) return;
+    if (res.sent || res.retried || res.failed) log(`notifications: ${res.sent} sent, ${res.retried} retrying, ${res.failed} failed`);
+  };
   const timers = [
     setInterval(() => void heartbeat(), 10_000),
     setInterval(() => void tick(log).catch((e) => log(`engine error: ${(e as Error).message}`)), 3_000),
     setInterval(() => void schedulerTick(log).catch((e) => log(`scheduler error: ${(e as Error).message}`)), 30_000),
+    setInterval(() => void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`)), 15_000),
   ];
   void schedulerTick(log);
+  void deliverNotifications().catch((e) => log(`notify error: ${(e as Error).message}`));
 
   const shutdown = async () => {
     if (stopping) return;

@@ -4,7 +4,7 @@
  */
 export const officeEn = {
   office: 'Virtual Office',
-  officeSubtitle: 'Your AI staff at their desks. Every deliverable is a document; sending, publishing, paying and posting ads stay your decisions.',
+  officeSubtitle: 'Your people and AI agents at their desks. Every deliverable is a document; sending, publishing, paying and posting ads stay your decisions.',
   officeFloor: 'Office',
   officeOrgChart: 'Org chart',
   officeRules: 'Rules',
@@ -90,6 +90,7 @@ export const officeEn = {
   officeStatusQa: 'QA',
   officeStatusSecurity: 'security review',
   officeStatusOwnerReview: 'waiting for you',
+  officeStatusWaitingHuman: 'waiting for a person',
   officeStatusDone: 'done',
   officeStatusRejected: 'rejected',
   officeStatusFailed: 'failed',
@@ -198,7 +199,7 @@ export const officeEn = {
 
 export const officeAr: typeof officeEn = {
   office: 'المكتب الافتراضي',
-  officeSubtitle: 'فريقك من وكلاء الذكاء الاصطناعي على مكاتبهم. كل مخرج مستند؛ الإرسال والنشر والدفع ونشر الإعلانات قرارات تعود لك.',
+  officeSubtitle: 'فريقك من الأشخاص ووكلاء الذكاء الاصطناعي على مكاتبهم. كل مخرج مستند؛ الإرسال والنشر والدفع ونشر الإعلانات قرارات تعود لك.',
   officeFloor: 'المكتب',
   officeOrgChart: 'الهيكل التنظيمي',
   officeRules: 'القواعد',
@@ -284,6 +285,7 @@ export const officeAr: typeof officeEn = {
   officeStatusQa: 'اختبار الجودة',
   officeStatusSecurity: 'مراجعة أمنية',
   officeStatusOwnerReview: 'بانتظارك',
+  officeStatusWaitingHuman: 'بانتظار شخص',
   officeStatusDone: 'منجز',
   officeStatusRejected: 'مرفوض',
   officeStatusFailed: 'فاشل',

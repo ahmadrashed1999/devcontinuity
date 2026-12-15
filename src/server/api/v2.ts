@@ -23,6 +23,7 @@ import { deleteSecret, listSecretNames, setSecret } from '../security/vault';
 import { applyTriage, Triage, triageProject } from '../verify/triage';
 import { cancelVerification, detectCommands, startVerification, validateCommand } from '../verify/runner';
 import type { Route } from './routes';
+import { pageOf, pageQuery } from '../pagination';
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 async function body(req: NextRequest): Promise<Record<string, unknown>> {
@@ -49,14 +50,21 @@ export const v2Routes: Route[] = [
   ['GET', 'notifications', async (req) => {
     const rows = await prisma().notification.findMany({ where: q(req, 'unread') === '1' ? { read: false } : {}, orderBy: { at: 'desc' }, take: 50 });
     // The badge counts what needs attention (warnings and errors), not routine information.
-    return json({ unread: await prisma().notification.count({ where: { read: false, level: { in: ['error', 'warning'] } } }), rows });
+    const nextCursor = rows.length === 50 ? String(rows[rows.length - 1].id) : null;
+    return json({ unread: await prisma().notification.count({ where: { read: false, level: { in: ['error', 'warning'] } } }), rows, nextCursor });
   }, { action: 'read' }],
   ['POST', 'notifications/read', async (req) => {
     const b = await body(req);
     await prisma().notification.updateMany({ where: Array.isArray(b.ids) ? { id: { in: b.ids.map(Number) } } : {}, data: { read: true } });
     return json({ ok: true });
   }, { action: 'write' }],
-  ['GET', 'audit', async (req) => json(await prisma().auditEvent.findMany({ orderBy: { at: 'desc' }, take: Math.min(Number(q(req, 'limit')) || 200, 1000) })), { action: 'audit' }],
+  ['GET', 'audit', async (req) => {
+    const qp = pageQuery(req.nextUrl, 200, 1000);
+    const cursorNum = qp.cursor && /^\d+$/.test(qp.cursor) ? Number(qp.cursor) : null;
+    const rows = await prisma().auditEvent.findMany({ orderBy: [{ at: 'desc' }, { id: 'desc' }], take: qp.take, ...(cursorNum !== null ? { cursor: { id: cursorNum }, skip: 1 } : {}) });
+    const page = pageOf(rows.map((r) => ({ ...r, id: String(r.id) })), qp.limit);
+    return json(page.rows);
+  }, { action: 'audit' }],
   ['GET', 'reports', async (req) => json(await prisma().report.findMany({ where: { kind: q(req, 'kind') }, orderBy: { createdAt: 'desc' }, take: 30 })), { action: 'read' }],
   ['POST', 'digest/:kind', async (_r, [kind]) => json(await buildDigest(kind === 'weekly' ? 'owner_weekly' : 'owner_daily')), { action: 'analyze' }],
 
@@ -129,14 +137,14 @@ export const v2Routes: Route[] = [
   }, { action: 'config' }],
   ['PUT', 'settings/advanced', async (req) => {
     const b = await body(req);
-    const nums: [string, number, number][] = [['orgMaxConcurrent', 1, 6], ['taskCostCapUsd', 0.05, 50], ['agentMaxSteps', 5, 150], ['maxRework', 0, 5]];
+    const nums: [string, number, number][] = [['orgMaxConcurrent', 1, 6], ['taskCostCapUsd', 0.05, 50], ['agentMaxSteps', 5, 150], ['maxRework', 0, 5], ['officeTwoDThreshold', 1, 200]];
     for (const [k, min, max] of nums) if (typeof b[k] === 'number') await setSetting(k, Math.min(max, Math.max(min, Number(b[k]))));
     for (const k of ['digestUseAi', 'remoteApprovals']) if (typeof b[k] === 'boolean') await setSetting(k, b[k]);
     if (Array.isArray(b.privateProjectIds)) await setSetting('privateProjectIds', b.privateProjectIds.map(String));
     await audit('owner', 'settings.advanced', null, b);
     return json({ ok: true });
   }, { action: 'config' }],
-  ['GET', 'settings/advanced', async () => json({ orgMaxConcurrent: await getSetting('orgMaxConcurrent', 2), taskCostCapUsd: await getSetting('taskCostCapUsd', 2), agentMaxSteps: await getSetting('agentMaxSteps', 40), maxRework: await getSetting('maxRework', 2), digestUseAi: await getSetting('digestUseAi', false), remoteApprovals: await getSetting('remoteApprovals', false), privateProjectIds: await getSetting('privateProjectIds', []) }), { action: 'config' }],
+  ['GET', 'settings/advanced', async () => json({ orgMaxConcurrent: await getSetting('orgMaxConcurrent', 2), taskCostCapUsd: await getSetting('taskCostCapUsd', 2), agentMaxSteps: await getSetting('agentMaxSteps', 40), maxRework: await getSetting('maxRework', 2), officeTwoDThreshold: await getSetting('officeTwoDThreshold', 30), digestUseAi: await getSetting('digestUseAi', false), remoteApprovals: await getSetting('remoteApprovals', false), privateProjectIds: await getSetting('privateProjectIds', []) }), { action: 'config' }],
   ['PUT', 'secrets/:name', async (req, [name]) => {
     need(['backupPassphrase', 'r2SecretAccessKey'].includes(name), 'Unknown secret.');
     const v = str((await body(req)).value, 500);

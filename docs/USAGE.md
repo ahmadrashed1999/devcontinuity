@@ -151,6 +151,30 @@ break-glass admin token for emergencies. Decisions are routed to the department 
 assigned approver, or admins). See [DEPLOY-AWS.md](DEPLOY-AWS.md) for setup and environment
 variables.
 
+## Humans and agents together (server mode)
+
+A Virtual Office seat can be an AI agent or a person. In the office **Hire** panel choose *Person*
+and link an active user; their desk shows a human marker and live presence (online/away). Tasks
+assigned to a human seat wait for that person instead of calling a model, and a human reviewer
+approves or requests changes from their inbox; the workflow then continues to QA, security and
+owner review. Shared chat threads show who wrote each message; writing to a human seat delivers
+the message to their inbox, and the person replies in the same thread.
+
+**Inbox** in the sidebar lists your assigned decisions, reviews waiting for you, tasks assigned
+to you and mentions (`@email`, `@name`). Counts appear as a badge. Reviewers can approve or request
+changes; assignees submit a result. Company admins and the assigned person can act on a task.
+
+**Settings → Notifications** configures company Slack and Microsoft Teams webhooks (admins) and
+each person's own Slack/Teams webhooks and email preference. Webhook URLs are encrypted in the
+vault and never shown again. Deliveries are queued and retried by the worker; email uses the same
+SMTP settings as sign-in. People can opt in to email notifications for tasks, reviews and mentions.
+
+The Virtual Office shows one floor per department (choose the department above the floor), search
+jumps to a desk, and large teams start on the 2D floor by default. Configure the seat threshold in
+**Settings → Organization limits** (`officeTwoDThreshold`, default 30) or with
+`DEVCONTINUITY_OFFICE_2D_THRESHOLD`. Presence timeout defaults to 5 minutes and can be changed with
+`DEVCONTINUITY_PRESENCE_TIMEOUT_MS`.
+
 ## Connecting a machine to a company server
 
 With server mode, create a personal API token of kind **Connector** in **Settings → API tokens**

@@ -125,10 +125,15 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DEVCONTINUITY_RUNNER_REPO_URL` | no | Company repository cloned fresh into each code run |
 | `DEVCONTINUITY_RUNNER_REPO_REF` | no | Optional branch/tag for the clone |
 | `DEVCONTINUITY_PUBLIC_URL` | no | Public base URL used in sign-in emails, OIDC redirects and runner callbacks |
+| `DEVCONTINUITY_PRESENCE_TIMEOUT_MS` | no | Online/away presence window for humans in the office (default `300000`, 5 minutes) |
+| `DEVCONTINUITY_OFFICE_2D_THRESHOLD` | no | Seat count above which the Virtual Office starts on the 2D floor (default 30; also settable as `officeTwoDThreshold` in Settings) |
 
 Personal API tokens are created in **Settings → API tokens**; people are managed in **Settings →
 People** by company admins. Privacy controls (full transcripts or summaries only) are in
-**Settings → Connector**. The Terraform does not set the optional sign-in variables yet; add them
+**Settings → Connector**. Slack, Microsoft Teams and email notifications are configured in
+**Settings → Notifications**; webhook URLs are stored encrypted in the vault and each person can
+set their own preferences. Humans and agents share Virtual Office seats, the `/inbox` page and
+chat threads (see `docs/USAGE.md`). The Terraform does not set the optional sign-in variables yet; add them
 to the app secret if you use app-level OIDC, magic links or auto-join domains.
 
 ## Connecting employee machines (company connector)

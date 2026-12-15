@@ -2,8 +2,12 @@ import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { chat, type CallContext } from '@/server/ai/gateway';
 import { audit } from '@/server/audit';
+import { currentActor } from '@/server/auth/context';
 import { getSetting, prisma } from '@/server/db';
+import { recordMentions } from '@/server/mentions';
+import { presenceForUsers, type Presence } from '@/server/presence';
 import { PathError, safeFileName } from '@/server/security/paths';
+import { redactSecrets } from '@/server/security/redact';
 import { listFiles, readText, removeFile, writeText } from '@/server/storage';
 import { createOrder } from './server/engine';
 import type { Route } from '@/server/api/routes';
@@ -192,7 +196,7 @@ async function statusByRole(): Promise<Record<string, { status: 'idle' | 'workin
     const k = i.roleKey!;
     const cur = out[k] ?? { status: 'idle', open: 0, waiting: 0 };
     if (!TERMINAL.includes(i.status)) cur.open += 1;
-    if (i.status === 'owner_review') cur.waiting += 1;
+    if (i.status === 'owner_review' || i.status === 'waiting_human') cur.waiting += 1;
     if (WORKING.includes(i.status)) cur.status = 'working';
     out[k] = cur;
   }
@@ -220,6 +224,10 @@ export interface OfficeSnapshotRole {
   title: string;
   titleAr: string;
   level: string;
+  kind: 'agent' | 'human';
+  userId: string | null;
+  user: { id: string; name: string; email: string } | null;
+  presence: Presence | null;
   reportsToKey: string | null;
   executor: string;
   modelRoute: string;
@@ -258,6 +266,14 @@ export interface OfficeSnapshot {
   killSwitch: boolean;
 }
 
+/** Above this seat count the office starts on the 2D floor (configurable by setting or env). */
+export async function officeTwoDThreshold(): Promise<number> {
+  const env = Number(process.env.DEVCONTINUITY_OFFICE_2D_THRESHOLD);
+  if (Number.isFinite(env) && env >= 1) return Math.min(200, Math.floor(env));
+  const value = await getSetting<number>('officeTwoDThreshold', 30);
+  return Number.isFinite(value) && value >= 1 ? Math.min(200, Math.floor(value)) : 30;
+}
+
 /** Floor data for the office page and GET office. */
 export async function officeSnapshot(): Promise<OfficeSnapshot> {
   const db = prisma();
@@ -291,29 +307,43 @@ export async function officeSnapshot(): Promise<OfficeSnapshot> {
   }
 
   const fileCounts = new Map(await Promise.all(keys.map(async (k) => [k, (await listOfficeFiles(k)).length] as const)));
+  const humanUserIds = depts.flatMap((d) => d.roles.filter((r) => r.kind === 'human' && r.userId).map((r) => r.userId!));
+  const [humanUsers, presence] = await Promise.all([
+    humanUserIds.length ? db.user.findMany({ where: { id: { in: humanUserIds } }, select: { id: true, name: true, email: true } }) : [],
+    presenceForUsers(humanUserIds),
+  ]);
+  const userById = new Map(humanUsers.map((u) => [u.id, u]));
 
-  const toRole = (r: (typeof depts)[number]['roles'][number], dept: (typeof depts)[number]): OfficeSnapshotRole => ({
-    id: r.id,
-    key: r.key,
-    title: r.title,
-    titleAr: r.titleAr,
-    level: r.level,
-    reportsToKey: r.reportsToKey,
-    executor: r.executor,
-    modelRoute: r.modelRoute,
-    autonomy: r.autonomy,
-    enabled: r.enabled,
-    instructions: r.instructions,
-    departmentKey: dept.key,
-    departmentName: dept.name,
-    departmentNameAr: dept.nameAr,
-    status: status[r.key]?.status ?? ('idle' as const),
-    open: status[r.key]?.open ?? 0,
-    waiting: status[r.key]?.waiting ?? 0,
-    files: fileCounts.get(r.key) ?? 0,
-    currentTask: currentTask.get(r.key) ?? null,
-    lastReplyAt: lastReply.get(r.key)?.toISOString() ?? null,
-  });
+  const toRole = (r: (typeof depts)[number]['roles'][number], dept: (typeof depts)[number]): OfficeSnapshotRole => {
+    const kind: 'agent' | 'human' = r.kind === 'human' ? 'human' : 'agent';
+    const user = kind === 'human' && r.userId ? userById.get(r.userId) ?? null : null;
+    return {
+      id: r.id,
+      key: r.key,
+      title: r.title,
+      titleAr: r.titleAr,
+      level: r.level,
+      kind,
+      userId: r.userId ?? null,
+      user: user ? { id: user.id, name: user.name, email: user.email } : null,
+      presence: kind === 'human' && r.userId ? presence.get(r.userId) ?? 'away' : null,
+      reportsToKey: r.reportsToKey,
+      executor: r.executor,
+      modelRoute: r.modelRoute,
+      autonomy: r.autonomy,
+      enabled: r.enabled,
+      instructions: r.instructions,
+      departmentKey: dept.key,
+      departmentName: dept.name,
+      departmentNameAr: dept.nameAr,
+      status: status[r.key]?.status ?? ('idle' as const),
+      open: status[r.key]?.open ?? 0,
+      waiting: status[r.key]?.waiting ?? 0,
+      files: fileCounts.get(r.key) ?? 0,
+      currentTask: currentTask.get(r.key) ?? null,
+      lastReplyAt: lastReply.get(r.key)?.toISOString() ?? null,
+    };
+  };
 
   const departments = depts.map((d) => ({
     id: d.id,
@@ -345,7 +375,16 @@ export const officeRoutes: Route[] = [
     const thread = await db.chatThread.findFirst({ where: { roleKey: TEAM_KEY }, orderBy: { createdAt: 'asc' } });
     if (!thread) return json({ threadId: null, messages: [] });
     const messages = await db.chatMessage.findMany({ where: { threadId: thread.id, role: { in: ['user', 'assistant'] } }, orderBy: { createdAt: 'asc' }, take: 100 });
-    return json({ threadId: thread.id, messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt })) });
+    const authorIds = [...new Set(messages.map((m) => m.authorUserId).filter((x): x is string => !!x))];
+    const authors = authorIds.length ? await db.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, email: true } }) : [];
+    const byId = new Map(authors.map((u) => [u.id, u]));
+    return json({
+      threadId: thread.id,
+      messages: messages.map((m) => {
+        const a = m.authorUserId ? byId.get(m.authorUserId) : undefined;
+        return { id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt, authorUserId: m.authorUserId, authorName: a?.name ?? null, authorEmail: a?.email ?? null };
+      }),
+    });
   }, { action: 'read' }],
   ['POST', 'office/team-chat', async (req) => {
     const b = await body(req);
@@ -355,14 +394,17 @@ export const officeRoutes: Route[] = [
     const manager = await db.role.findFirst({ where: { key: 'office_manager', department: { key: OFFICE_DEPARTMENT } } });
     need(manager, 'The office has no manager yet. Seed the team first.');
     const thread = await threadFor(TEAM_KEY, 'Office team chat');
-    await db.chatMessage.create({ data: { threadId: thread.id, role: 'user', content: message } });
+    const actor = currentActor();
+    const authorUserId = actor?.kind === 'user' ? actor.userId ?? null : null;
+    const userMessage = await db.chatMessage.create({ data: { threadId: thread.id, role: 'user', content: message, authorUserId } });
+    await recordMentions({ text: message, authorUserId, threadId: thread.id, messageId: userMessage.id });
     const roles = await db.role.findMany({ where: { department: { key: OFFICE_DEPARTMENT }, enabled: true }, orderBy: { sort: 'asc' } });
     const items = await db.workItem.findMany({ where: { roleKey: { in: roles.map((r) => r.key) }, kind: 'task', status: { notIn: TERMINAL } }, select: { roleKey: true, title: true, status: true }, take: 40 });
     const roster = roles
       .filter((r) => r.level !== 'ceo')
       .map((r) => {
         const mine = items.filter((i) => i.roleKey === r.key).slice(0, 4);
-        return `- ${r.title} (${r.key})${mine.length ? ` — current work: ${mine.map((i) => `${i.title} [${i.status}]`).join('; ')}` : ''}`;
+        return `- ${r.title} (${r.key}, ${r.kind === 'human' ? 'human' : 'agent'})${mine.length ? ` — current work: ${mine.map((i) => `${i.title} [${i.status}]`).join('; ')}` : ''}`;
       })
       .join('\n');
     const system = `${manager.instructions}\n\nThe office roster:\n${roster}\n\nYou are answering the owner in the office team chat. Name the colleague who should handle each part and why. Keep it short. Never claim that an external action happened; those are owner decisions.`;
@@ -404,14 +446,19 @@ export const officeRoutes: Route[] = [
       db.chatThread.findFirst({ where: { roleKey: role.key }, orderBy: { createdAt: 'asc' } }),
     ]);
     const messages = thread ? await db.chatMessage.findMany({ where: { threadId: thread.id, role: { in: ['user', 'assistant'] } }, orderBy: { createdAt: 'asc' }, take: 60 }) : [];
+    const authorIds = [...new Set(messages.map((m) => m.authorUserId).filter((x): x is string => !!x))];
+    const authors = authorIds.length ? await db.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, email: true } }) : [];
+    const authorById = new Map(authors.map((u) => [u.id, u]));
+    const humanUser = role.kind === 'human' && role.userId ? await db.user.findUnique({ where: { id: role.userId }, select: { id: true, name: true, email: true, lastSeenAt: true } }) : null;
     const files = await Promise.all(
       (await listOfficeFiles(role.key)).map((f) => readOfficeFile(role.key, f.name).catch(() => ({ name: f.name, content: '', bytes: f.bytes, truncated: false }))),
     );
+    const kind: 'agent' | 'human' = role.kind === 'human' ? 'human' : 'agent';
     return json({
-      role: { id: role.id, key: role.key, title: role.title, titleAr: role.titleAr, level: role.level, instructions: role.instructions, autonomy: role.autonomy, executor: role.executor, modelRoute: role.modelRoute, reportsToKey: role.reportsToKey, enabled: role.enabled, departmentKey: role.department.key, departmentName: role.department.name },
+      role: { id: role.id, key: role.key, title: role.title, titleAr: role.titleAr, level: role.level, kind, userId: role.userId ?? null, user: humanUser ? { id: humanUser.id, name: humanUser.name, email: humanUser.email } : null, presence: kind === 'human' ? ((await presenceForUsers(role.userId ? [role.userId] : [])).get(role.userId ?? '') ?? 'away') : null, instructions: role.instructions, autonomy: role.autonomy, executor: role.executor, modelRoute: role.modelRoute, reportsToKey: role.reportsToKey, enabled: role.enabled, departmentKey: role.department.key, departmentName: role.department.name },
       files,
       tasks: items.map((i) => ({ ...i, result: i.result ? i.result.slice(0, 4000) : null, updatedAt: i.updatedAt.toISOString() })),
-      chat: { threadId: thread?.id ?? null, messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt })) },
+      chat: { threadId: thread?.id ?? null, messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt, authorUserId: m.authorUserId, authorName: authorById.get(m.authorUserId ?? '')?.name ?? null, authorEmail: authorById.get(m.authorUserId ?? '')?.email ?? null })) },
     });
   }, { action: 'office.read', department: departmentFromRoleKey }],
   ['GET', 'office/:roleKey/files', async (_req, [roleKey]) => {
@@ -441,7 +488,28 @@ export const officeRoutes: Route[] = [
     need(message && message.length >= 2, 'Write a message.');
     const db = prisma();
     const thread = await threadFor(role.key, `${employeeTitle(role)} — chat`);
-    await db.chatMessage.create({ data: { threadId: thread.id, role: 'user', content: message } });
+    const actor = currentActor();
+    const authorUserId = actor?.kind === 'user' ? actor.userId ?? null : null;
+    // A person filling a human seat replies in the same thread as the human side.
+    if (role.kind === 'human' && authorUserId && role.userId === authorUserId) {
+      const saved = await db.chatMessage.create({ data: { threadId: thread.id, role: 'assistant', content: message, model: 'human', authorUserId } });
+      await recordMentions({ text: message, authorUserId, threadId: thread.id, messageId: saved.id });
+      await db.chatThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
+      await audit('owner', 'office.chat.human.reply', role.key, { length: message.length });
+      return json({ threadId: thread.id, messageId: saved.id, reply: message, model: 'human', context: { included: [], cut: [] } });
+    }
+    const userMessage = await db.chatMessage.create({ data: { threadId: thread.id, role: 'user', content: message, authorUserId } });
+    await recordMentions({ text: message, authorUserId, threadId: thread.id, messageId: userMessage.id });
+    if (role.kind === 'human') {
+      const text = `Message for ${employeeTitle(role)}: ${message}`;
+      const human = role.userId ? await db.user.findUnique({ where: { id: role.userId }, select: { name: true } }) : null;
+      if (role.userId && role.userId !== authorUserId) {
+        await db.inboxMention.create({ data: { userId: role.userId, threadId: thread.id, messageId: userMessage.id, snippet: redactSecrets(text).slice(0, 300) } });
+      }
+      await db.chatThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
+      await audit('owner', 'office.chat.human', role.key, { length: message.length });
+      return json({ threadId: thread.id, messageId: userMessage.id, reply: `Delivered to ${human?.name ?? employeeTitle(role)}'s inbox.`, model: 'human', context: { included: [], cut: [] } });
+    }
     const ctx = buildRoleContext(await filesForContext(role.key));
     const system = employeeSystem(role, ctx.text, ctx.note);
     const prior = await history(thread.id);
