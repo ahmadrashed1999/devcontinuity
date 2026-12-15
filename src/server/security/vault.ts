@@ -115,3 +115,19 @@ export function decryptWithPassphrase(data: Buffer, passphrase: string): Buffer 
   d.setAuthTag(tag);
   return Buffer.concat([d.update(data.subarray(50)), d.final()]);
 }
+
+/**
+ * Re-encrypts every stored secret from one master key to another in one transaction: if any value
+ * does not decrypt with the old key, nothing is changed. Used by `npm run vault:rekey`.
+ */
+export async function rekeyVault(oldKey: Buffer, newKey: Buffer): Promise<number> {
+  if (oldKey.length !== 32 || newKey.length !== 32) throw new Error('Both vault keys must be 32 bytes, base64-encoded.');
+  if (oldKey.equals(newKey)) throw new Error('The new vault key is the same as the old one.');
+  const db = prisma();
+  const rows = await db.secret.findMany();
+  const updates = rows.map((r) => db.secret.update({ where: { name: r.name }, data: { cipher: encrypt(decrypt(r.cipher, oldKey), newKey) } }));
+  await db.$transaction(updates);
+  cache.clear();
+  masterKey = undefined;
+  return rows.length;
+}

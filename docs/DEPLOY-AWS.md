@@ -13,12 +13,13 @@ This guide sets up server mode with the Terraform in [`infra/aws`](../infra/aws)
 | --- | --- | --- |
 | Web app (UI + API) | ECS Fargate service `web` | 2 copies by default, private subnets, applies database migrations when it starts |
 | Background worker | ECS Fargate service `worker` | Plans orders, runs tasks, runs schedules. Several copies are safe: each task, plan and schedule is leased to one worker |
-| Database | RDS Postgres 17 | Encrypted, Multi-AZ, 14 days of automated backups, deletion protection, final snapshot |
-| Office files | S3 bucket | Private, versioned, encrypted, accessed only through the task role |
-| Data folder | EFS | Encrypted, shared by every copy, AWS Backup on (archives, handoffs, knowledge, worktrees) |
+| Encryption key | KMS | One customer-managed key (`alias/<name>-data`, yearly rotation) encrypts the database, bucket, file system, secrets and logs |
+| Database | RDS Postgres 17 | Encrypted with the KMS key, Multi-AZ, 14 days of automated backups, deletion protection, final snapshot |
+| Office files | S3 bucket | Private, versioned, SSE-KMS, accessed only through the task role |
+| Data folder | EFS | Encrypted with the KMS key, shared by every copy, AWS Backup on (archives, handoffs, knowledge, worktrees) |
 | HTTPS and sign-in | Application Load Balancer + ACM | TLS 1.2/1.3, HTTP redirected to HTTPS, OIDC single sign-on (Entra ID, Okta, Google Workspace) |
 | Secrets | Secrets Manager | One secret: database URL, API token, vault key. Only ECS can read it |
-| Logs | CloudWatch Logs | `/ecs/<name>`, 30 days |
+| Logs and metrics | CloudWatch Logs | `/ecs/<name>`, 30 days, encrypted with the KMS key. JSON log lines; request, error, job and queue metrics appear under the `DevContinuity` namespace |
 | Image | ECR | Scan on push |
 
 Why Terraform: it is the tool most company platform teams already review and run, `terraform plan` shows every change before it happens, and it adds no build step to this repository. The module deploys into an existing VPC, because companies usually have one with their own network rules.
@@ -105,7 +106,7 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DATABASE_URL` | yes | `postgresql://…` connection string |
 | `DEVCONTINUITY_PUBLIC_HOST` | yes | Host names to serve, comma-separated (for example `ai.example.com`) |
 | `DEVCONTINUITY_API_TOKEN` | yes | Break-glass admin bearer token for API clients; the same for every copy |
-| `DEVCONTINUITY_VAULT_KEY` | yes | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts the AI provider keys and OIDC state cookies. Never change it after setup without re-encrypting (see CHANGELOG/roadmap for the re-encrypt command) |
+| `DEVCONTINUITY_VAULT_KEY` | yes | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts the AI provider keys and OIDC state cookies. Rotate it only with `npm run vault:rekey` (see [RUNBOOK.md](RUNBOOK.md)) |
 | `DEVCONTINUITY_ALB_ARN` | on AWS | ARN of the load balancer that signs people in. Without it, people use app-level OIDC or magic links (or listed localhost gets the break-glass cookie for docker compose) |
 | `DEVCONTINUITY_ADMIN_EMAILS` | no | Comma-separated emails that become company admins on first sign-in; can always bootstrap an account |
 | `DEVCONTINUITY_ALLOWED_DOMAINS` | no | Comma-separated email domains that get an account automatically on first sign-in |
@@ -133,6 +134,8 @@ Server mode is configured with environment variables only. The Terraform sets al
 | `DEVCONTINUITY_RUNNER_REPO_REF` | no | Optional branch/tag for the clone |
 | `DEVCONTINUITY_PUBLIC_URL` | no | Public base URL used in sign-in emails, OIDC redirects and runner callbacks |
 | `DEVCONTINUITY_PRESENCE_TIMEOUT_MS` | no | Online/away presence window for humans in the office (default `300000`, 5 minutes) |
+| `DEVCONTINUITY_LOG_FORMAT` | no | `json` turns on structured logs and metrics outside server mode (they are always on in server mode) |
+| `DEVCONTINUITY_SERVICE` | no | Name in the `Service` metric dimension (default `web`, or `worker` for the orchestrator) |
 | `DEVCONTINUITY_OFFICE_2D_THRESHOLD` | no | Seat count above which the Virtual Office starts on the 2D floor (default 30; also settable as `officeTwoDThreshold` in Settings) |
 
 Personal API tokens are created in **Settings → API tokens**; people are managed in **Settings →
@@ -199,11 +202,37 @@ docker compose up --build
 
 This starts Postgres, the web app and one worker, and serves `http://localhost:3210` with placeholder secrets and no single sign-on. It is for trying server mode, not for real data.
 
+## Logs, metrics, rate limits and retention
+
+- **Logs**: every API request writes one JSON line: time, request id (also returned in the
+  `x-request-id` header), user id, method, route pattern, status and duration. Request bodies,
+  headers, query strings and tokens are never logged, and error messages pass through secret
+  redaction. Search them with CloudWatch Logs Insights, for example
+  `fields @timestamp, route, status, durationMs | filter status >= 500`.
+- **Metrics** (namespace `DevContinuity`, dimension `Service`): `Requests`, `Errors` (5xx),
+  `ClientErrors` (4xx), `Duration`; `JobDuration` and `JobFailures` per `JobType`; `QueueDepth` per
+  `Queue` (`workitems`, `notifications`, `jobs`) every minute from the worker. They come from the
+  logs (CloudWatch Embedded Metric Format), so no agent is needed. Put alarms on `Errors` and
+  `QueueDepth` as your operations team prefers.
+- **Rate limits**, per minute and stored in the database, so they hold across every copy: sign-in
+  routes 120 per IP; requests with missing or wrong credentials 60 per IP; connector uploads 600 per
+  token; remote MCP 300 per token or person; the rest of the API 600 per token or person. Signed-in
+  callers are never limited by IP, because a whole office can share one IP. Over the limit the API
+  answers `429` with `Retry-After`.
+- **Retention**: **Settings → Data and retention** (admins). Session transcripts, agent runs, the
+  audit trail and notifications can each be kept for a number of days; by default everything is
+  kept. The worker applies it every 15 minutes, in batches of at most 200 sessions and 5,000 events
+  per statement, so the large `Event` table is never locked for long.
+- **Per-person export and delete**: **Settings → People** has *Export data* (a ZIP of everything
+  about that person) and *Delete person and data* for each person. See
+  [SECURITY-OVERVIEW.md](SECURITY-OVERVIEW.md).
+
 ## Backups and restore
 
-- **Database**: RDS keeps 14 days of automated backups (point-in-time restore) and takes a final snapshot if the database is deleted. To restore, create a new instance from a snapshot or a point in time in the RDS console, put its address in `DATABASE_URL` in the app secret, and restart both services (`aws ecs update-service --force-new-deployment`). The in-app backup and restore buttons are personal-mode features and say so in server mode.
-- **Office files**: S3 versioning keeps every earlier version of each file.
-- **Data folder**: EFS is backed up daily by AWS Backup.
+See [RUNBOOK.md](RUNBOOK.md) for backup, restore, disaster recovery and secret rotation. In short:
+RDS keeps 14 days of point-in-time backups, S3 keeps every version of each office file, and AWS
+Backup copies the EFS data folder daily. The in-app backup and restore buttons are personal-mode
+features and say so in server mode.
 
 ## Costs (rough, eu-west-1)
 
@@ -214,4 +243,7 @@ Two web copies and one worker at 1 vCPU / 2 GB, a Multi-AZ `db.t4g.medium` and t
 - The Terraform does not yet set the optional people/sign-in variables (admin emails, allowed domains, app-level OIDC, SMTP); add them to the app secret when you need them.
 - Live progress of a long job (for example an import) streams from the copy that runs it; the load balancer keeps each browser on one copy (sticky sessions), and a page reload shows the stored progress if the copy changes.
 - The runner image must contain the CLI agents you configure, and the runner secret keys must be filled in after the first apply. Server-side runs post results/diffs back for review; merging a code branch in server mode still requires a repository checkout on the server.
-- Encryption uses AWS-managed keys. Customer-managed KMS keys, retention rules and per-department cost dashboards are planned.
+- **Upgrading an existing deployment to the KMS key**: a database or file system cannot change its
+  key in place. Terraform would replace them, so both carry `prevent_destroy` and the plan stops
+  with an error instead. Move the data first (snapshot copy with the new key, then restore; see
+  [RUNBOOK.md](RUNBOOK.md#moving-an-existing-deployment-to-the-kms-key)). New deployments need nothing.

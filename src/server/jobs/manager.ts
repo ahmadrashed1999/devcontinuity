@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { logJob } from '../observability';
 import { ensureDb, prisma } from '../db';
 
 export interface JobSnapshot {
@@ -106,6 +107,7 @@ export async function startJob(type: string, run: (h: JobHandle) => Promise<unkn
       job.log.push(`ERROR ${job.error}`);
     }
     clearInterval(heartbeat);
+    logJob(type, job.status, Date.now() - row.startedAt!.getTime());
     await persist(job, true);
     emit();
     setTimeout(() => live.delete(job.id), 10 * 60 * 1000).unref?.();

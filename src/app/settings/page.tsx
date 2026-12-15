@@ -12,6 +12,7 @@ import { PeopleSettings } from '@/components/dc/people-settings';
 import { ApiTokensSettings } from '@/components/dc/tokens-settings';
 import { ConnectorSettings } from '@/components/dc/connector-settings';
 import { NotifySettings } from '@/components/dc/notify-settings';
+import { RetentionSettings } from '@/components/dc/retention-settings';
 
 export const generateMetadata = pageTitle('settings');
 
@@ -34,7 +35,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
     ...(isServer ? [{ id: 'tokens', label: t.tokens }, { id: 'connector', label: t.connector }, { id: 'notify', label: t.notifications }] : []),
   ];
   const workspace = [
-    ...(admin ? [{ id: 'ai', label: t.stAi }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : [])] : []),
+    ...(admin ? [{ id: 'ai', label: t.stAi }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : []), { id: 'data', label: t.stData }] : []),
     ...(isServer && perms.people ? [{ id: 'people', label: t.people }] : []),
     { id: 'security', label: t.stSecurity },
   ];
@@ -59,6 +60,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
       {tab === 'connector' && <ConnectorSettings />}
       {tab === 'notify' && <NotifySettings />}
       {tab === 'people' && <PeopleSettings />}
+      {tab === 'data' && <RetentionSettings />}
       {tab === 'security' && (
         <Panel title={t.stSecurityTitle}>
           <KV items={[

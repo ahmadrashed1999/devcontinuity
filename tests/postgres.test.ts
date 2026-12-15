@@ -72,6 +72,43 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
     expect(plan.map((p) => p['QUERY PLAN']).join('\n')).toContain('Event_fts_idx');
   });
 
+  it('prunes the Event table in index-backed batches, applies retention and deletes a person on Postgres', async () => {
+    const { prisma } = await import('@/server/db');
+    const { applyRetention, deleteSessionFully, setRetention } = await import('@/server/retention');
+    const db = prisma();
+    const plan = await db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+      return tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(`EXPLAIN DELETE FROM "Event" WHERE "id" IN (SELECT "id" FROM "Event" WHERE "sessionId" = 'x' LIMIT 5000)`);
+    });
+    expect(plan.map((p) => p['QUERY PLAN']).join('\n')).toMatch(/Index.*Event_sessionId_seq_idx/);
+    const sessionPlan = await db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+      return tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(`EXPLAIN SELECT "id" FROM "Session" WHERE "endedAt" < now() LIMIT 201`);
+    });
+    expect(sessionPlan.map((p) => p['QUERY PLAN']).join('\n')).toContain('Session_endedAt_idx');
+
+    const mk = async (key: string, endedAt: Date) => {
+      const s = await db.session.create({ data: { agent: 'claude-code', externalId: key, sourcePath: '/x', sourceKey: key, endedAt } });
+      await db.event.createMany({ data: [1, 2, 3].map((seq) => ({ sessionId: s.id, seq, kind: 'user_message', text: `t${seq}` })) });
+      return s;
+    };
+    const lone = await mk('p7-lone', new Date());
+    expect(await deleteSessionFully(lone.id)).toBe(3);
+    const old = await mk('p7-old', new Date(Date.now() - 400 * 86400_000));
+    await setRetention({ eventsDays: 365 });
+    expect(await applyRetention()).toMatchObject({ sessions: 1, events: 3 });
+    expect(await db.session.findUnique({ where: { id: old.id } })).toBeNull();
+    await setRetention({ eventsDays: null });
+
+    const { inviteUser } = await import('@/server/auth/people');
+    const { deleteUserData, exportUserData } = await import('@/server/user-data');
+    const u = await inviteUser({ email: 'p7-erase@example.com' });
+    await db.session.create({ data: { agent: 'claude-code', externalId: 'p7-u', sourcePath: '/x', sourceKey: 'p7-u', userId: u.id } });
+    expect((await exportUserData(u.id)).bytes.subarray(0, 2).toString()).toBe('PK');
+    expect(await deleteUserData(u.id)).toMatchObject({ sessions: 1 });
+    expect(await db.user.findUnique({ where: { id: u.id } })).toBeNull();
+  });
+
   it('matches names case-insensitively like SQLite did', async () => {
     const { globalSearch } = await import('@/server/search');
     const r = await globalSearch('invoice totals');

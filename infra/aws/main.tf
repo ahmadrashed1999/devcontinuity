@@ -24,6 +24,47 @@ locals {
   image = "${aws_ecr_repository.app.repository_url}:${var.image_tag}"
 }
 
+# ---------------- Encryption key ----------------
+# One customer-managed key for everything at rest: database, bucket, file system, secrets and logs.
+# The company owns it, can audit every use in CloudTrail, and can revoke it to make the data unreadable.
+data "aws_iam_policy_document" "kms" {
+  statement {
+    sid       = "AccountAdmin"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+  statement {
+    sid       = "CloudWatchLogs"
+    actions   = ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:DescribeKey"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["logs.${var.region}.amazonaws.com"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "kms:EncryptionContext:aws:logs:arn"
+      values   = ["arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/ecs/${var.name}"]
+    }
+  }
+}
+
+resource "aws_kms_key" "data" {
+  description             = "${var.name}: data at rest"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.kms.json
+}
+
+resource "aws_kms_alias" "data" {
+  name          = "alias/${var.name}-data"
+  target_key_id = aws_kms_key.data.key_id
+}
+
 # ---------------- Image registry ----------------
 resource "aws_ecr_repository" "app" {
   name                 = "${var.name}-server"
@@ -130,6 +171,7 @@ resource "aws_secretsmanager_secret" "app" {
   name                    = "${var.name}/app"
   description             = "DevContinuity: database URL, API token and vault key"
   recovery_window_in_days = 7
+  kms_key_id              = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret_version" "app" {
@@ -147,6 +189,7 @@ resource "aws_secretsmanager_secret" "runner" {
   name                    = "${var.name}/runner"
   description             = "DevContinuity isolated agent runs: AI provider keys and git token"
   recovery_window_in_days = 7
+  kms_key_id              = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret_version" "runner" {
@@ -176,6 +219,7 @@ resource "aws_db_instance" "db" {
   max_allocated_storage        = var.db_allocated_storage * 10
   storage_type                 = "gp3"
   storage_encrypted            = true
+  kms_key_id                   = aws_kms_key.data.arn
   db_name                      = "devcontinuity"
   username                     = "devcontinuity"
   password                     = random_password.db.result
@@ -190,6 +234,11 @@ resource "aws_db_instance" "db" {
   performance_insights_enabled = true
   auto_minor_version_upgrade   = true
   apply_immediately            = false
+
+  # Changing the key or the identifier replaces the database: refuse instead (see docs/RUNBOOK.md).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # ---------------- Files ----------------
@@ -223,8 +272,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "files" {
   bucket = aws_s3_bucket.files.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.data.arn
     }
+    bucket_key_enabled = true
   }
 }
 
@@ -232,6 +283,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "files" {
 resource "aws_efs_file_system" "data" {
   creation_token = "${var.name}-data"
   encrypted      = true
+  kms_key_id     = aws_kms_key.data.arn
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_efs_mount_target" "data" {
@@ -291,7 +347,10 @@ resource "aws_iam_role_policy" "execution_secret" {
   role = aws_iam_role.execution.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [aws_secretsmanager_secret.app.arn, aws_secretsmanager_secret.runner.arn] }]
+    Statement = [
+      { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [aws_secretsmanager_secret.app.arn, aws_secretsmanager_secret.runner.arn] },
+      { Effect = "Allow", Action = ["kms:Decrypt"], Resource = [aws_kms_key.data.arn] },
+    ]
   })
 }
 
@@ -315,6 +374,7 @@ resource "aws_iam_role_policy" "task" {
     Statement = [
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = [aws_s3_bucket.files.arn] },
       { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = ["${aws_s3_bucket.files.arn}/*"] },
+      { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey"], Resource = [aws_kms_key.data.arn] },
       { Effect = "Allow", Action = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite"], Resource = [aws_efs_file_system.data.arn], Condition = { StringEquals = { "elasticfilesystem:AccessPointArn" = aws_efs_access_point.data.arn } } },
       { Effect = "Allow", Action = ["ecs:RunTask"], Resource = [aws_ecs_task_definition.runner.arn] },
       { Effect = "Allow", Action = ["ecs:StopTask", "ecs:DescribeTasks"], Resource = ["arn:aws:ecs:${var.region}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.app.name}/*"] },
@@ -329,6 +389,7 @@ data "aws_caller_identity" "current" {}
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/ecs/${var.name}"
   retention_in_days = var.log_retention_days
+  kms_key_id        = aws_kms_key.data.arn
 }
 
 # ---------------- Load balancer with single sign-on ----------------

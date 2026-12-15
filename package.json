@@ -64,6 +64,7 @@
     "test:postgres": "node scripts/test-postgres.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "orchestrator": "tsx scripts/orchestrator.ts",
+    "vault:rekey": "tsx scripts/vault-rekey.ts",
     "tray": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tray.ps1",
     "startup:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/startup.ps1 -Install",
     "startup:remove": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/startup.ps1 -Remove",

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Loader2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -176,6 +176,23 @@ export function PeopleSettings() {
                       onClick={() => void run(() => api(`people/users/${u.id}`, { method: 'PATCH', json: { isAdmin: !u.isAdmin } }), t.peopleSaved)}
                     >
                       {u.isAdmin ? t.peopleRemove : t.peopleAdmin}
+                    </Button>
+                    <a href={`/api/people/users/${encodeURIComponent(u.id)}/export`} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                      {t.peopleExportData}
+                    </a>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => {
+                        const typed = window.prompt(t.peopleConfirmDeleteData.replace('{name}', u.name));
+                        if (typed === null) return;
+                        if (typed.trim().toLowerCase() !== u.email.toLowerCase()) return setErr(t.peopleDeleteMismatch);
+                        void run(() => api(`people/users/${u.id}`, { method: 'DELETE' }), t.peopleDeleted);
+                      }}
+                    >
+                      {t.peopleDeleteData}
                     </Button>
                   </div>
                 </CardHeader>

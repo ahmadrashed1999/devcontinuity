@@ -34,3 +34,8 @@ output "oidc_redirect_uri" {
   description = "Register this as the redirect URI of the OIDC app in your identity provider."
   value       = "https://${var.domain_name}/oauth2/idpresponse"
 }
+
+output "kms_key_arn" {
+  description = "Customer-managed KMS key that encrypts the database, bucket, file system, secrets and logs."
+  value       = aws_kms_key.data.arn
+}

@@ -6,6 +6,8 @@ import { addMembership, inviteUser, listPeople, removeMembership, updateMembersh
 import { createApiToken, listApiTokens, revokeApiToken } from '../auth/tokens';
 import { importPeopleCsv } from '../auth/people-csv';
 import { prisma } from '../db';
+import { getRetention, setRetention } from '../retention';
+import { deleteUserData, exportUserData } from '../user-data';
 import type { Route } from './routes';
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -65,6 +67,19 @@ export const peopleRoutes: Route[] = [
     await audit('owner', 'people.update', id, { name: b.name !== undefined ? true : undefined, isAdmin: b.isAdmin, status: b.status });
     return json(user);
   }, { action: 'people' }],
+  // Per-person data export (a ZIP of everything about them) and erasure.
+  ['GET', 'people/users/:id/export', async (_req, [id]) => {
+    needServer();
+    const { fileName, bytes } = await exportUserData(id);
+    return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${fileName}"`, 'cache-control': 'no-store' } });
+  }, { action: 'people' }],
+  ['DELETE', 'people/users/:id', async (_req, [id]) => {
+    needServer();
+    return json({ deleted: true, ...(await deleteUserData(id)) });
+  }, { action: 'people' }],
+  // ---------- Data retention (admins) ----------
+  ['GET', 'retention', async () => json(await getRetention()), { action: 'config' }],
+  ['PUT', 'retention', async (req) => json(await setRetention(await body(req))), { action: 'config' }],
   ['POST', 'people/users/:id/memberships', async (req, [id]) => {
     needServer();
     const b = await body(req);
