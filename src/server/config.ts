@@ -48,6 +48,9 @@ export function dbUrl(): string {
  * Browsers receive it as an HttpOnly cookie; CLI/MCP clients read the file.
  */
 export function apiToken(): string {
+  // Server mode: one token for every web and worker copy, from the environment (AWS Secrets Manager).
+  const fromEnv = process.env.DEVCONTINUITY_API_TOKEN?.trim();
+  if (fromEnv) return fromEnv;
   const file = path.join(ensureDir(dataDir()), '.api-token');
   try {
     const existing = fs.readFileSync(file, 'utf8').trim();

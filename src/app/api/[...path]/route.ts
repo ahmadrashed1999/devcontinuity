@@ -7,7 +7,7 @@ import type { AgentId } from '@/server/adapters/types';
 import { AiError, aiStatus, listModels, testConnection } from '@/server/ai/anthropic';
 import { analyzeProject, analyzeSession } from '@/server/ai/features';
 import { createBackup, restoreBackup } from '@/server/backup/backup';
-import { APP_VERSION, dataPath, ensureDir, timestampSlug } from '@/server/config';
+import { APP_VERSION, dataPath, ensureDir, serverMode, timestampSlug } from '@/server/config';
 import { ensureDb, getSetting, parseJson, prisma, setSetting } from '@/server/db';
 import { getDiff, getGitState } from '@/server/git/git';
 import { buildResumeContext, renderContinuationPrompt } from '@/server/handoff/context';
@@ -422,8 +422,21 @@ function match(method: string, segs: string[]): { h: Handler; m: string[] } | nu
   return null;
 }
 
+/** Load balancer / container health check: unauthenticated (see proxy.ts), so it reveals nothing but ok and the version. */
+async function health(): Promise<Response> {
+  try {
+    await ensureDb();
+    await prisma().$queryRawUnsafe('SELECT 1');
+    return json({ ok: true, version: APP_VERSION, mode: serverMode() ? 'server' : 'personal' });
+  } catch (e) {
+    console.error('[health]', redactSecrets((e as Error).message));
+    return json({ ok: false }, 503);
+  }
+}
+
 async function dispatch(method: string, req: NextRequest, ctx: Ctx): Promise<Response> {
   const { path: segs } = await ctx.params;
+  if (method === 'GET' && segs.length === 1 && segs[0] === 'health') return health();
   const found = match(method, segs);
   if (!found) return json({ error: `No route for ${method} /api/${segs.join('/')}` }, 404);
   try {
