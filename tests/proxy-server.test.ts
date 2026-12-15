@@ -88,3 +88,20 @@ describe('server-mode proxy', () => {
     expect((await proxy(req('/api/sessions', 'localhost:3210', { cookie: `dc_token=${TOKEN}` }))).status).toBe(200);
   });
 });
+
+describe('server-mode vault key', () => {
+  it('uses the shared key from the environment and refuses a missing or short one', async () => {
+    vi.resetModules();
+    vi.stubEnv('DEVCONTINUITY_VAULT_KEY', '');
+    await expect(import('@/server/security/vault').then((m) => m.getMasterKey())).rejects.toThrow(/DEVCONTINUITY_VAULT_KEY/);
+    vi.resetModules();
+    vi.stubEnv('DEVCONTINUITY_VAULT_KEY', Buffer.alloc(16).toString('base64'));
+    await expect(import('@/server/security/vault').then((m) => m.getMasterKey())).rejects.toThrow(/32 bytes/);
+    vi.resetModules();
+    const key = crypto.randomBytes(32);
+    vi.stubEnv('DEVCONTINUITY_VAULT_KEY', key.toString('base64'));
+    const vault = await import('@/server/security/vault');
+    expect(vault.getMasterKey().equals(key)).toBe(true);
+    expect(vault.decrypt(vault.encrypt('sk-test'), key)).toBe('sk-test');
+  });
+});

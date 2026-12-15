@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { dataDir, ensureDir } from '../config';
+import { dataDir, ensureDir, serverMode } from '../config';
 import { prisma } from '../db';
 
 /**
@@ -24,6 +24,14 @@ function keyFile() {
 
 export function getMasterKey(): Buffer {
   if (masterKey) return masterKey;
+  if (serverMode()) {
+    // Every web and worker copy must share one key, so it comes from the environment (AWS Secrets Manager).
+    const env = process.env.DEVCONTINUITY_VAULT_KEY?.trim();
+    if (!env) throw new Error('Server mode needs DEVCONTINUITY_VAULT_KEY (32 random bytes, base64) to encrypt stored secrets.');
+    masterKey = Buffer.from(env, 'base64');
+    if (masterKey.length !== 32) throw new Error('DEVCONTINUITY_VAULT_KEY must be 32 bytes, base64-encoded.');
+    return masterKey;
+  }
   const file = keyFile();
   if (fs.existsSync(file)) {
     const stored = fs.readFileSync(file, 'utf8').trim();
