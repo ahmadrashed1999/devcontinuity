@@ -3,6 +3,8 @@ import { clip } from './adapters/types';
 import { CallContext, chat, embed, structured } from './ai/gateway';
 import { prisma } from './db';
 import { searchEvents } from './search';
+import { visibleSessionUserIds } from './auth/visibility';
+import { currentActor } from './auth/context';
 
 export interface AskSource {
   n: number;
@@ -50,12 +52,13 @@ export async function retrieve(question: string, projectId?: string, useAi = tru
       /* AI optional: plain keywords still work */
     }
   }
+  const userIds = await visibleSessionUserIds();
   const seen = new Set<number>();
   const cands: AskSource[] = [];
   const scopes = projectIds.length ? projectIds : [undefined];
   for (const kw of keywords) {
     for (const pid of scopes) {
-      const r = await searchEvents(kw, { projectId: pid, limit: 6, kinds: ['user_message', 'assistant_message', 'tool_result', 'error', 'summary'] }).catch(() => ({ hits: [] }));
+      const r = await searchEvents(kw, { projectId: pid, userIds, limit: 6, kinds: ['user_message', 'assistant_message', 'tool_result', 'error', 'summary'] }).catch(() => ({ hits: [] }));
       for (const h of r.hits) {
         if (seen.has(h.eventId)) continue;
         seen.add(h.eventId);
@@ -65,7 +68,7 @@ export async function retrieve(question: string, projectId?: string, useAi = tru
   }
   const kn = await db.knowledgeItem.findMany({ where: { projectId: projectIds.length ? { in: projectIds } : undefined, OR: keywords.slice(0, 8).map((k) => ({ OR: [{ title: { contains: k } }, { body: { contains: k } }] })) }, take: 10, include: { project: { select: { name: true } } } });
   for (const k of kn) cands.push({ n: 0, kind: 'knowledge', title: `${k.kind}: ${k.title}`, projectName: k.project.name, knowledgeId: k.id, at: (k.occurredAt ?? k.createdAt).toISOString(), excerpt: clip(k.body, 600) });
-  const ss = await db.session.findMany({ where: { projectId: projectIds.length ? { in: projectIds } : undefined, summary: { not: null }, OR: keywords.slice(0, 8).map((k) => ({ OR: [{ title: { contains: k } }, { summary: { contains: k } }] })) }, take: 6, include: { project: { select: { name: true } } } });
+  const ss = await db.session.findMany({ where: { projectId: projectIds.length ? { in: projectIds } : undefined, ...(userIds ? { userId: { in: userIds } } : {}), summary: { not: null }, OR: keywords.slice(0, 8).map((k) => ({ OR: [{ title: { contains: k } }, { summary: { contains: k } }] })) }, take: 6, include: { project: { select: { name: true } } } });
   for (const s of ss) cands.push({ n: 0, kind: 'session', title: s.title ?? s.id, projectName: s.project?.name ?? null, sessionId: s.id, at: s.endedAt?.toISOString() ?? null, excerpt: clip(s.summary ?? '', 600) });
 
   // Expand short FTS snippets with the surrounding event text.
@@ -92,8 +95,11 @@ export async function retrieve(question: string, projectId?: string, useAi = tru
 
 export async function ask(question: string, opts: { threadId?: string; projectId?: string } = {}) {
   const db = prisma();
-  const thread = opts.threadId ? await db.chatThread.findUnique({ where: { id: opts.threadId }, include: { messages: { orderBy: { createdAt: 'asc' }, take: 20 } } }) : null;
-  const t = thread ?? (await db.chatThread.create({ data: { title: clip(question, 80), projectId: opts.projectId }, include: { messages: true } }));
+  const actor = currentActor();
+  const visible = await visibleSessionUserIds(actor);
+  const thread = opts.threadId ? await db.chatThread.findFirst({ where: { id: opts.threadId, ...(visible ? { userId: { in: visible } } : {}) }, include: { messages: { orderBy: { createdAt: 'asc' }, take: 20 } } }) : null;
+  if (opts.threadId && !thread) throw Object.assign(new Error('Thread not found.'), { status: 404 });
+  const t = thread ?? (await db.chatThread.create({ data: { title: clip(question, 80), projectId: opts.projectId, userId: actor?.userId ?? null }, include: { messages: true } }));
   await db.chatMessage.create({ data: { threadId: t.id, role: 'user', content: question } });
   const { sources, method } = await retrieve(question, opts.projectId ?? t.projectId ?? undefined);
   const ctx: CallContext = { origin: 'owner', projectId: opts.projectId ?? null };

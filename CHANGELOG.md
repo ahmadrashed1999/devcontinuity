@@ -174,6 +174,21 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ### Fixed
 
+- **Security review of the Company Edition (Phases 3–6):**
+  - Agent sessions are private in server mode: Members and Viewers see only their own sessions,
+    department Managers also see their department's people, company-wide Managers and Admins see
+    all. Applies to the session pages and API, search, Ask (threads now have an owner) and MCP.
+  - Sign-in accepts only verified emails (`email_verified`), for app-level OIDC and the load
+    balancer; `DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1` for single-tenant Entra ID.
+  - The return address after sign-in can no longer send people to another site (`/\host`).
+  - Email sign-in links are used only when the Sign in button is pressed (mail scanners no longer
+    use them up). The per-IP limit uses the address the load balancer saw.
+  - Slack and Teams webhook URLs must point at Slack or Microsoft hosts (no requests to internal
+    services).
+  - Routes that work on project folders or run test commands on this machine are off in server
+    mode, so a crafted project path cannot point them at the server's own disk.
+  - Two people answering the same decision at once: only the first answer counts.
+
 - Document tasks ignored the employee's agent and always used the API model; they now run on the chosen
   CLI agent in an empty scratch folder.
 - Installed copies (npm/npx) could not start the background worker or CLI: tsx does not apply the

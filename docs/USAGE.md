@@ -147,7 +147,11 @@ each person signs in as themselves (load balancer OIDC, app-level OIDC or an ema
 gets a role per department: Viewer, Member, Manager or Admin. Company admins manage people in
 **Settings → People** (invite, change access levels, disable accounts). Everyone can create and
 revoke personal API tokens in **Settings → API tokens**; `DEVCONTINUITY_API_TOKEN` stays as a
-break-glass admin token for emergencies. Decisions are routed to the department manager (or the
+break-glass admin token for emergencies. Agent sessions (transcripts), search, Ask and the MCP
+history tools are private: Members and Viewers see their own sessions, a department Manager also
+sees the sessions of people in that department, and company-wide Managers and Admins see all.
+Project-folder tools (docs, rules, test commands, drop-in hand-offs) only work in personal mode,
+because a company server must not touch its own disk on a user's request. Decisions are routed to the department manager (or the
 assigned approver, or admins). See [DEPLOY-AWS.md](DEPLOY-AWS.md) for setup and environment
 variables.
 

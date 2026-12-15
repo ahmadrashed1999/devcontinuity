@@ -150,7 +150,10 @@ async function serverProxy(req: NextRequest, host: string, hostname: string): Pr
   headers.delete('x-dc-pathname');
   headers.set('x-dc-pathname', req.nextUrl.pathname + req.nextUrl.search);
   if (claims) {
-    const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase().slice(0, 254) : '';
+    // Same rule as app-level OIDC (src/server/auth/oidc.ts emailClaimTrusted): only verified emails.
+    const verified = claims.email_verified;
+    const trusted = verified === true || verified === 'true' || ((verified === undefined || verified === null) && process.env.DEVCONTINUITY_OIDC_EMAIL_TRUSTED === '1');
+    const email = trusted && typeof claims.email === 'string' ? claims.email.trim().toLowerCase().slice(0, 254) : '';
     const name = typeof claims.name === 'string' ? claims.name.trim().slice(0, 120) : '';
     if (email) {
       headers.set('x-dc-alb-email', email);

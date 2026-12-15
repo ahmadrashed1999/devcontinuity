@@ -26,7 +26,17 @@ export function notifySecretName(scope: 'company' | 'user', channel: 'slack' | '
   return scope === 'company' ? `notify:company:${channel}` : `notify:user:${userId}:${channel}`;
 }
 
-export function validateWebhookUrl(raw: unknown): string {
+/**
+ * The server posts to these URLs, so only the real Slack and Teams webhook hosts are accepted:
+ * anything else would let a user make the server call internal services (SSRF).
+ */
+const WEBHOOK_HOSTS: Record<'slack' | 'teams', RegExp> = {
+  slack: /^hooks\.slack\.com$/,
+  // Teams incoming webhooks (*.webhook.office.com) and Teams Workflows (Power Automate).
+  teams: /^([a-z0-9-]+\.)*(webhook\.office\.com|outlook\.office\.com|logic\.azure\.com|api\.powerplatform\.com)$/,
+};
+
+export function validateWebhookUrl(raw: unknown, channel?: 'slack' | 'teams'): string {
   if (typeof raw !== 'string' || !raw.trim()) throw Object.assign(new Error('A webhook URL is required.'), { status: 400 });
   const u = (() => {
     try {
@@ -38,6 +48,11 @@ export function validateWebhookUrl(raw: unknown): string {
   if (u.protocol !== 'https:') throw Object.assign(new Error('Webhook URLs must use https://.'), { status: 400 });
   if (u.username || u.password) throw Object.assign(new Error('Webhook URLs must not contain credentials.'), { status: 400 });
   if (raw.trim().length > 1000) throw Object.assign(new Error('Webhook URL is too long.'), { status: 400 });
+  if (u.port && u.port !== '443') throw Object.assign(new Error('Webhook URLs must use the standard https port.'), { status: 400 });
+  const hosts = channel ? [WEBHOOK_HOSTS[channel]] : Object.values(WEBHOOK_HOSTS);
+  if (!hosts.some((re) => re.test(u.hostname))) {
+    throw Object.assign(new Error(channel === 'teams' ? 'Use a Microsoft Teams webhook URL (webhook.office.com or a Teams workflow URL).' : channel === 'slack' ? 'Use a Slack incoming webhook URL (https://hooks.slack.com/...).' : 'Use a Slack or Microsoft Teams webhook URL.'), { status: 400 });
+  }
   return u.toString();
 }
 
@@ -79,7 +94,7 @@ export async function setCompanyNotify(input: { slackUrl?: unknown; teamsUrl?: u
   const prefs = await getCompanyNotifyPrefs();
   if (input.slackUrl !== undefined) {
     if (typeof input.slackUrl === 'string' && input.slackUrl.trim()) {
-      await setSecret(notifySecretName('company', 'slack'), validateWebhookUrl(input.slackUrl));
+      await setSecret(notifySecretName('company', 'slack'), validateWebhookUrl(input.slackUrl, 'slack'));
       prefs.slack = input.slack === false ? false : true;
     } else {
       await deleteSecret(notifySecretName('company', 'slack'));
@@ -89,7 +104,7 @@ export async function setCompanyNotify(input: { slackUrl?: unknown; teamsUrl?: u
   if (typeof input.slack === 'boolean') prefs.slack = input.slack;
   if (input.teamsUrl !== undefined) {
     if (typeof input.teamsUrl === 'string' && input.teamsUrl.trim()) {
-      await setSecret(notifySecretName('company', 'teams'), validateWebhookUrl(input.teamsUrl));
+      await setSecret(notifySecretName('company', 'teams'), validateWebhookUrl(input.teamsUrl, 'teams'));
       prefs.teams = input.teams === false ? false : true;
     } else {
       await deleteSecret(notifySecretName('company', 'teams'));
@@ -106,7 +121,7 @@ export async function setUserNotify(userId: string, input: { slackUrl?: unknown;
   const prefs = map[userId] ?? { slack: false, teams: false, email: false };
   if (input.slackUrl !== undefined) {
     if (typeof input.slackUrl === 'string' && input.slackUrl.trim()) {
-      await setSecret(notifySecretName('user', 'slack', userId), validateWebhookUrl(input.slackUrl));
+      await setSecret(notifySecretName('user', 'slack', userId), validateWebhookUrl(input.slackUrl, 'slack'));
       prefs.slack = input.slack === false ? false : true;
     } else {
       await deleteSecret(notifySecretName('user', 'slack', userId));
@@ -116,7 +131,7 @@ export async function setUserNotify(userId: string, input: { slackUrl?: unknown;
   if (typeof input.slack === 'boolean') prefs.slack = input.slack;
   if (input.teamsUrl !== undefined) {
     if (typeof input.teamsUrl === 'string' && input.teamsUrl.trim()) {
-      await setSecret(notifySecretName('user', 'teams', userId), validateWebhookUrl(input.teamsUrl));
+      await setSecret(notifySecretName('user', 'teams', userId), validateWebhookUrl(input.teamsUrl, 'teams'));
       prefs.teams = input.teams === false ? false : true;
     } else {
       await deleteSecret(notifySecretName('user', 'teams', userId));

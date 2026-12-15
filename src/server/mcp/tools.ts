@@ -8,6 +8,7 @@ import { buildResumeContext, renderContinuationPrompt } from '../handoff/context
 import { appendLive, normalizeAgentId } from '../live/store';
 import { projectContext, projectContextForDirectory } from '../memory';
 import { searchEvents } from '../search';
+import { assertSessionVisible, sessionVisibilityWhere, visibleSessionUserIds } from '../auth/visibility';
 import { redactSecrets } from '../security/redact';
 
 export const MCP_TOOL_SCHEMAS = {
@@ -131,20 +132,21 @@ export async function callMcpTool(name: string, rawArgs: Record<string, unknown>
     case 'list_sessions': {
       requireRead(ctx);
       const p = await project(String(a.project));
-      const rows = await db.session.findMany({ where: { projectId: p.id, isSubagent: false }, orderBy: { endedAt: 'desc' }, take: Math.min(Number(a.limit) || 15, 50) });
+      const rows = await db.session.findMany({ where: { projectId: p.id, isSubagent: false, ...(await sessionVisibilityWhere(ctx.actor ?? null)) }, orderBy: { endedAt: 'desc' }, take: Math.min(Number(a.limit) || 15, 50) });
       return rows.map((s) => `${s.id} | ${s.agent} | ${s.endedAt?.toISOString().slice(0, 16) ?? '-'} | ${s.endState} | ${s.title ?? ''}${s.userId ? ` | user ${s.userId}` : ''}`).join('\n');
     }
     case 'get_resume_briefing': {
       requireRead(ctx);
       const projectId = typeof a.project === 'string' && a.project ? (await project(a.project)).id : undefined;
       const sessionId = typeof a.session_id === 'string' ? a.session_id : undefined;
+      await assertSessionVisible(sessionId, ctx.actor ?? null);
       if (!projectId && !sessionId) throw new Error('Pass project or session_id.');
       return renderContinuationPrompt(await buildResumeContext({ projectId, sessionId }), typeof a.agent === 'string' ? a.agent : 'generic');
     }
     case 'search_history': {
       requireRead(ctx);
       const projectId = typeof a.project === 'string' && a.project ? (await project(a.project)).id : undefined;
-      const r = await searchEvents(String(a.query ?? ''), { projectId, limit: Math.min(Number(a.limit) || 15, 50) });
+      const r = await searchEvents(String(a.query ?? ''), { projectId, userIds: await visibleSessionUserIds(ctx.actor ?? null), limit: Math.min(Number(a.limit) || 15, 50) });
       return r.hits.map((h) => `[${h.timestamp?.slice(0, 16) ?? '-'}] ${h.projectName ?? '-'} / ${h.sessionTitle ?? h.sessionId} (${h.kind}, session ${h.sessionId} #${h.seq})\n  ${h.snippet.replace(/\s+/g, ' ')}`).join('\n') || 'No matches.';
     }
     case 'search_knowledge': {

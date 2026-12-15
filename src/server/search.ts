@@ -45,7 +45,7 @@ export function asIso(v: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-export async function searchEvents(q: string, opts: { projectId?: string; agent?: string; kinds?: string[]; sessionId?: string; limit?: number; offset?: number } = {}): Promise<{ hits: SearchHit[]; total: number; query: string }> {
+export async function searchEvents(q: string, opts: { projectId?: string; agent?: string; kinds?: string[]; sessionId?: string; limit?: number; offset?: number; userIds?: string[] | null } = {}): Promise<{ hits: SearchHit[]; total: number; query: string }> {
   await ensureDb();
   const pg = serverMode();
   const fts = pg ? toTsQuery(q) : toFtsQuery(q);
@@ -61,6 +61,11 @@ export async function searchEvents(q: string, opts: { projectId?: string; agent?
   if (opts.sessionId) {
     params.push(opts.sessionId);
     where.push(`e."sessionId" = ${ph()}`);
+  }
+  if (opts.userIds) {
+    // Server mode visibility: only sessions of these users (see auth/visibility.ts).
+    if (!opts.userIds.length) where.push('1 = 0');
+    else where.push(`s."userId" IN (${opts.userIds.map((id) => (params.push(id), ph())).join(', ')})`);
   }
   if (opts.agent) {
     params.push(opts.agent);
@@ -100,14 +105,14 @@ export async function searchEvents(q: string, opts: { projectId?: string; agent?
 }
 
 /** Global search: transcript content (FTS) plus projects, sessions and tasks by name. */
-export async function globalSearch(q: string, opts: { projectId?: string; agent?: string; kinds?: string[]; limit?: number; offset?: number } = {}) {
+export async function globalSearch(q: string, opts: { projectId?: string; agent?: string; kinds?: string[]; limit?: number; offset?: number; userIds?: string[] | null } = {}) {
   const term = q.trim();
   if (!term) return { events: { hits: [], total: 0, query: '' }, projects: [], sessions: [], tasks: [], knowledge: [] };
   const db = prisma();
   const [events, projects, sessions, tasks, knowledge] = await Promise.all([
     searchEvents(term, opts),
     db.project.findMany({ where: { OR: [{ name: { contains: term } }, { rootPath: { contains: term } }] }, take: 10, select: { id: true, name: true, rootPath: true, slug: true } }),
-    db.session.findMany({ where: { projectId: opts.projectId, OR: [{ title: { contains: term } }, { externalId: { contains: term } }] }, take: 15, orderBy: { endedAt: 'desc' }, select: { id: true, title: true, agent: true, endedAt: true, projectId: true } }),
+    db.session.findMany({ where: { projectId: opts.projectId, ...(opts.userIds ? { userId: { in: opts.userIds } } : {}), OR: [{ title: { contains: term } }, { externalId: { contains: term } }] }, take: 15, orderBy: { endedAt: 'desc' }, select: { id: true, title: true, agent: true, endedAt: true, projectId: true } }),
     db.task.findMany({ where: { projectId: opts.projectId, OR: [{ title: { contains: term } }, { description: { contains: term } }] }, take: 15, orderBy: { occurredAt: 'desc' }, select: { id: true, title: true, status: true, projectId: true, sessionId: true } }),
     db.knowledgeItem.findMany({ where: { projectId: opts.projectId, OR: [{ title: { contains: term } }, { body: { contains: term } }] }, take: 10, select: { id: true, title: true, kind: true, projectId: true } }),
   ]);
