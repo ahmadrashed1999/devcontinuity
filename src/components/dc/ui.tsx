@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { AGENT_COLORS, END_STATE_STYLE, STATUS_STYLE, VERIFY_STYLE, agentName } from '@/lib/format';
 import { endStateLabel, taskStatusLabel } from '@/lib/i18n';
@@ -9,7 +9,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1 basis-64">
-        <h1 className="break-words text-xl font-semibold tracking-tight text-white sm:text-2xl">{title}</h1>
+        <h1 className="break-words text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -22,7 +22,7 @@ export function Panel({ title, actions, children, className, bodyClass }: { titl
     <section className={cn('min-w-0 rounded-xl border border-border bg-card shadow-sm shadow-black/20', className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3">
-          <h2 className="min-w-0 text-sm font-semibold text-slate-200">{title}</h2>
+          <h2 className="min-w-0 text-sm font-semibold text-foreground">{title}</h2>
           {actions}
         </div>
       )}
@@ -32,7 +32,7 @@ export function Panel({ title, actions, children, className, bodyClass }: { titl
 }
 
 export function Stat({ label: l, value, hint, tone = 'default', href }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'default' | 'primary' | 'cyan' | 'success' | 'warning' | 'danger'; href?: string }) {
-  const tones = { default: 'text-white', primary: 'text-indigo-300', cyan: 'text-cyan', success: 'text-success', warning: 'text-warning', danger: 'text-danger' };
+  const tones = { default: 'text-foreground', primary: 'text-indigo-300', cyan: 'text-cyan', success: 'text-success', warning: 'text-warning', danger: 'text-danger' };
   const inner = (
     <div className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
       <div className="text-xs font-medium text-muted-foreground">{l}</div>
@@ -44,7 +44,7 @@ export function Stat({ label: l, value, hint, tone = 'default', href }: { label:
 }
 
 export function Pill({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium', className)}>{children}</span>;
+  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs font-medium', className)}>{children}</span>;
 }
 
 export async function StatusPill({ status }: { status: string }) {
@@ -60,7 +60,7 @@ export async function EndStatePill({ state }: { state: string }) {
 /** Agent name with its colour dot. Every agent has one colour across the app. */
 export function AgentBadge({ agent, href, className }: { agent: string; href?: string; className?: string }) {
   const inner = (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', AGENT_COLORS[agent] ?? 'text-slate-300', className)}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', AGENT_COLORS[agent] ?? 'text-fg-secondary', className)}>
       <span className="agent-dot" />
       <span>{agentName(agent)}</span>
     </span>
@@ -85,7 +85,7 @@ export function Sparkline({ values, className }: { values: number[]; className?:
 
 export function VerifyTag({ v }: { v: string }) {
   const text: Record<string, string> = { verified: 'verified', evidence_found: 'evidence found', ai_reported: 'AI-reported', unverified: 'unverified', failed: 'failed' };
-  return <span className={cn('text-[11px] font-medium', VERIFY_STYLE[v] ?? 'text-slate-400')}>{text[v] ?? v}</span>;
+  return <span className={cn('text-xs font-medium', VERIFY_STYLE[v] ?? 'text-muted-foreground')}>{text[v] ?? v}</span>;
 }
 
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
@@ -98,7 +98,7 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
 }
 
 export function LinkButton({ href, children, variant = 'outline', className }: { href: string; children: ReactNode; variant?: 'primary' | 'outline' | 'ghost'; className?: string }) {
-  const v = { primary: 'bg-primary text-white hover:bg-primary/85', outline: 'border border-border bg-secondary/40 hover:bg-secondary text-slate-200', ghost: 'hover:bg-secondary text-slate-300' };
+  const v = { primary: 'bg-primary text-primary-foreground hover:bg-primary-hover', outline: 'border border-border bg-secondary/40 hover:bg-secondary text-foreground', ghost: 'hover:bg-secondary text-fg-secondary' };
   return (
     <Link href={href} className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors', v[variant], className)}>
       {children}
@@ -112,7 +112,7 @@ export function KV({ items }: { items: [string, ReactNode][] }) {
       {items.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-muted-foreground">{k}</dt>
-          <dd className="min-w-0 break-words text-slate-200">{v ?? '—'}</dd>
+          <dd className="min-w-0 break-words text-foreground">{v ?? '—'}</dd>
         </div>
       ))}
     </dl>
@@ -129,14 +129,18 @@ export function Snippet({ text }: { text: string }) {
   );
 }
 
-export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number }[]; active: string; base: string }) {
+/** Tabs as links (?tab=id). A tab with a group label starts a new labelled group. */
+export function Tabs({ tabs, active, base }: { tabs: { id: string; label: string; count?: number; group?: string }[]; active: string; base: string }) {
   return (
-    <div className="dc-scroll mb-4 flex gap-1 border-b border-border">
-      {tabs.map((t) => (
-        <Link key={t.id} href={`${base}${base.includes('?') ? '&' : '?'}tab=${t.id}`} className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors', active === t.id ? 'border-primary text-white' : 'border-transparent text-muted-foreground hover:text-slate-200')}>
+    <div className="dc-scroll mb-4 flex items-end gap-1 border-b border-border">
+      {tabs.map((t, i) => (
+        <Fragment key={t.id}>
+        {t.group && <span className={cn('shrink-0 self-center whitespace-nowrap px-1 text-xs font-semibold text-subtle', i > 0 && 'ms-3 border-s border-border ps-4')}>{t.group}</span>}
+        <Link aria-current={active === t.id ? 'page' : undefined} href={`${base}${base.includes('?') ? '&' : '?'}tab=${t.id}`} className={cn('-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm transition-colors lg:min-h-9', active === t.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
           {t.label}
-          {t.count !== undefined && <span className="ms-1.5 rounded bg-secondary px-1.5 py-0.5 text-[10px] tabular-nums">{t.count}</span>}
+          {t.count !== undefined && <span className="ms-1.5 rounded bg-secondary px-1.5 py-0.5 text-xs tabular-nums">{t.count}</span>}
         </Link>
+        </Fragment>
       ))}
     </div>
   );

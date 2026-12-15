@@ -3,7 +3,9 @@ import { FilterBar, TextFilter } from '@/components/dc/actions';
 import { Empty, PageHeader, Pill } from '@/components/dc/ui';
 import { ensureDb, parseJson, prisma } from '@/server/db';
 import { ago, fmtDate } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('projects');
 
 export const dynamic = 'force-dynamic';
 
@@ -31,15 +33,15 @@ export default async function ProjectsPage({ searchParams }: PageProps<'/project
               <Link key={p.id} href={`/projects/${p.id}`} className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-white group-hover:text-primary">{p.name}</div>
-                    <div className="truncate font-mono text-[11px] text-muted-foreground">{p.rootPath}</div>
+                    <div className="truncate font-semibold text-foreground group-hover:text-primary-text">{p.name}</div>
+                    <div className="truncate font-mono text-xs text-muted-foreground">{p.rootPath}</div>
                   </div>
                   <div className="shrink-0 text-xs text-muted-foreground">{ago(p.lastActivityAt, lang)}</div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {!p.pathVerified && <Pill className="border-warning/30 text-warning">{t.pathUnverified}</Pill>}
                   {p.pathVerified && !p.pathExists && <Pill className="border-danger/30 text-danger">{t.folderMissing}</Pill>}
-                  {p.isGitRepo && <Pill className="border-border text-slate-300">git</Pill>}
+                  {p.isGitRepo && <Pill className="border-border text-fg-secondary">git</Pill>}
                   {stack.slice(0, 4).map((s) => <Pill key={s.name} className="border-cyan/25 text-cyan">{s.name}</Pill>)}
                 </div>
                 <div className="mt-3 flex gap-4 text-xs text-muted-foreground">
@@ -48,7 +50,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<'/project
                   {wip > 0 && <span className="text-warning">{wip} {t.unfinished}</span>}
                   {rv > 0 && <span className="text-indigo-300">{rv} {t.toVerify}</span>}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">{fmtDate(p.firstActivityAt, false)} → {fmtDate(p.lastActivityAt, false)}</div>
+                <div className="mt-1 text-xs text-subtle">{fmtDate(p.firstActivityAt, false)} → {fmtDate(p.lastActivityAt, false)}</div>
               </Link>
             );
           })}

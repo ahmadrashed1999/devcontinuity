@@ -3,7 +3,9 @@ import { FilterBar, NewItemForm, Select, TaskStatusControl, TextFilter } from '@
 import { PageHeader, Pager, StatusPill, VerifyTag, qs } from '@/components/dc/ui';
 import { ensureDb, parseJson, prisma } from '@/server/db';
 import { fmtDate, fmtNum, label } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('tasks');
 
 export const dynamic = 'force-dynamic';
 const LIMIT = 60;
@@ -47,21 +49,21 @@ export default async function TasksPage({ searchParams }: PageProps<'/tasks'>) {
               <div className="flex flex-wrap items-start gap-2">
                 <StatusPill status={task.status} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm text-slate-100">{task.title}</div>
-                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-                    {task.project && <Link href={`/projects/${task.project.id}`} className="hover:text-slate-200">{task.project.name}</Link>}
+                  <div className="text-sm text-foreground">{task.title}</div>
+                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {task.project && <Link href={`/projects/${task.project.id}`} className="hover:text-foreground">{task.project.name}</Link>}
                     <span>{label(task.source)}</span><span>{task.agent ?? t.manualWord}</span><span>{t.priorityWord} {task.priority}</span><span>{fmtDate(task.occurredAt)}</span>
                     <VerifyTag v={task.verification} />
                     {task.aiReportedStatus && <span>{t.agentReported}: {task.aiReportedStatus}</span>}
-                    {task.sessionId && <Link href={`/sessions/${task.sessionId}${task.sourceEventSeq != null ? `?seq=${task.sourceEventSeq}` : ''}`} className="text-primary">{t.sourceSession}</Link>}
+                    {task.sessionId && <Link href={`/sessions/${task.sessionId}${task.sourceEventSeq != null ? `?seq=${task.sourceEventSeq}` : ''}`} className="text-primary-text">{t.sourceSession}</Link>}
                   </div>
                 </div>
                 <TaskStatusControl id={task.id} status={task.status} />
               </div>
               <details className="mt-2">
-                <summary className="cursor-pointer text-[11px] text-slate-500">{t.evidenceWord} ({ev.length}){files.length ? ` · ${files.length} ${t.relatedFiles}` : ''}</summary>
-                <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">{ev.map((e, i) => <li key={i}><span className="text-slate-400">{e.type.replace(/_/g, ' ')}:</span> {e.detail}</li>)}</ul>
-                {files.length > 0 && <div className="mt-1 font-mono text-[11px] text-slate-500">{files.slice(0, 15).join(' · ')}</div>}
+                <summary className="cursor-pointer text-xs text-subtle">{t.evidenceWord} ({ev.length}){files.length ? ` · ${files.length} ${t.relatedFiles}` : ''}</summary>
+                <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">{ev.map((e, i) => <li key={i}><span className="text-muted-foreground">{e.type.replace(/_/g, ' ')}:</span> {e.detail}</li>)}</ul>
+                {files.length > 0 && <div className="mt-1 font-mono text-xs text-subtle">{files.slice(0, 15).join(' · ')}</div>}
               </details>
             </div>
           );

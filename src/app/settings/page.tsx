@@ -3,7 +3,7 @@ import { AdvancedSettings, AgentPathsSettings, ProvidersSettings, RemoteSettings
 import { KV, PageHeader, Panel, Tabs } from '@/components/dc/ui';
 import { APP_VERSION, dataDir } from '@/server/config';
 import { ensureDb, prisma } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { FeaturesSettings } from '@/components/dc/live-ui';
 import { FallbackAgentSetting } from '@/components/dc/limit-handoff';
 import { aiOrgEnabled } from '@/server/features';
@@ -13,30 +13,32 @@ import { ApiTokensSettings } from '@/components/dc/tokens-settings';
 import { ConnectorSettings } from '@/components/dc/connector-settings';
 import { NotifySettings } from '@/components/dc/notify-settings';
 
+export const generateMetadata = pageTitle('settings');
+
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage({ searchParams }: PageProps<'/settings'>) {
   await ensureDb();
   const { t } = await getT();
   const sp = await searchParams;
-  const requested = typeof sp.tab === 'string' ? sp.tab : 'ai';
+  const requested = typeof sp.tab === 'string' ? sp.tab : 'general';
   const aiOrg = await aiOrgEnabled();
   const projects = await prisma().project.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } });
   const pageAuth = await getPageAuth();
   const isServer = pageAuth.mode === 'server';
   const perms = pageAuth.permissions;
-  const adminTabs = [
-    { id: 'ai', label: t.stAi },
-    { id: 'general', label: t.stGeneral },
-    { id: 'agents', label: t.stAgents },
-    { id: 'features', label: t.stFeatures },
-    ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : []),
-    { id: 'remote', label: t.stRemote },
-  ];
   // In server mode hide tabs whose API actions the signed-in person may not perform.
-  const tabs = isServer
-    ? [...(perms.admin ? adminTabs : []), { id: 'tokens', label: t.tokens }, { id: 'connector', label: t.connector }, { id: 'notify', label: t.notifications }, ...(perms.people ? [{ id: 'people', label: t.people }] : []), { id: 'security', label: t.stSecurity }]
-    : [...adminTabs, { id: 'security', label: t.stSecurity }];
+  const admin = !isServer || perms.admin;
+  const personal = [
+    ...(admin ? [{ id: 'general', label: t.stGeneral }, { id: 'agents', label: t.stAgents }, { id: 'remote', label: t.stRemote }] : []),
+    ...(isServer ? [{ id: 'tokens', label: t.tokens }, { id: 'connector', label: t.connector }, { id: 'notify', label: t.notifications }] : []),
+  ];
+  const workspace = [
+    ...(admin ? [{ id: 'ai', label: t.stAi }, { id: 'features', label: t.stFeatures }, ...(aiOrg ? [{ id: 'org', label: t.stOrg }] : [])] : []),
+    ...(isServer && perms.people ? [{ id: 'people', label: t.people }] : []),
+    { id: 'security', label: t.stSecurity },
+  ];
+  const tabs = [...personal.map((x, i) => (i === 0 ? { ...x, group: t.stPersonal } : x)), ...workspace.map((x, i) => (i === 0 ? { ...x, group: t.stWorkspace } : x))];
   const tab = tabs.some((x) => x.id === requested) ? requested : tabs[0]?.id ?? 'security';
   return (
     <div className="space-y-6">

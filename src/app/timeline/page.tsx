@@ -3,7 +3,9 @@ import { FilterBar, Select } from '@/components/dc/actions';
 import { EndStatePill, PageHeader } from '@/components/dc/ui';
 import { ensureDb, parseJson, prisma } from '@/server/db';
 import { AGENT_COLORS, fmtDate, agentName } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('timeline');
 
 export const dynamic = 'force-dynamic';
 
@@ -56,12 +58,12 @@ export default async function TimelinePage({ searchParams }: PageProps<'/timelin
               {list.map((it, i) => (
                 <div key={i} className="relative flex flex-wrap items-center gap-2 text-sm">
                   <span className={`absolute -start-[21px] top-1.5 size-2.5 rounded-full ${dot[it.kind]}`} />
-                  <span className="w-12 text-xs tabular-nums text-slate-500">{fmtDate(it.at).slice(11)}</span>
-                  {it.href ? <Link href={it.href} className="text-slate-100 hover:text-primary">{it.title}</Link> : <span>{it.title}</span>}
+                  <span className="w-12 text-xs tabular-nums text-subtle">{fmtDate(it.at).slice(11)}</span>
+                  {it.href ? <Link href={it.href} className="text-foreground hover:text-primary-text">{it.title}</Link> : <span>{it.title}</span>}
                   {it.endState && <EndStatePill state={it.endState} />}
                   {it.agent && <span className={`text-xs ${AGENT_COLORS[it.agent]}`}>{agentName(it.agent)}</span>}
                   {it.projectName && <span className="text-xs text-muted-foreground">{it.projectName}</span>}
-                  {it.detail && <span className="text-[11px] text-slate-500">{it.detail}</span>}
+                  {it.detail && <span className="text-xs text-subtle">{it.detail}</span>}
                 </div>
               ))}
             </div>

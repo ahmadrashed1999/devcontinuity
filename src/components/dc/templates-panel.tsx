@@ -92,7 +92,7 @@ export function TemplatesPanel({ aiOrg, onApplied }: { aiOrg: boolean; onApplied
                 <Building2 className="size-4 text-primary" />
                 {lang === 'ar' && tpl.nameAr ? tpl.nameAr : tpl.name}
               </CardTitle>
-              <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 <span className="rounded border border-border px-1.5 py-0.5">{fill(t.templatesDepartments, { n: tpl.departmentCount })}</span>
                 <span className="rounded border border-border px-1.5 py-0.5">{fill(t.templatesRoles, { n: tpl.roleCount })}</span>
               </div>
@@ -104,7 +104,7 @@ export function TemplatesPanel({ aiOrg, onApplied }: { aiOrg: boolean; onApplied
                   <li key={d.key} className="rounded-lg border border-border bg-background/40 p-2">
                     <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
                       <span>{lang === 'ar' && d.nameAr ? d.nameAr : d.name}</span>
-                      {d.exists ? <span className="rounded border border-success/40 px-1 text-[10px] text-success">{t.templatesExisting}</span> : <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">{t.templatesNew}</span>}
+                      {d.exists ? <span className="rounded border border-success/40 px-1 text-xs text-success">{t.templatesExisting}</span> : <span className="rounded border border-border px-1 text-xs text-muted-foreground">{t.templatesNew}</span>}
                     </div>
                     <div className="mt-1 text-muted-foreground">
                       {d.roles.map((r) => (lang === 'ar' && r.titleAr ? r.titleAr : r.title)).join(' · ')}

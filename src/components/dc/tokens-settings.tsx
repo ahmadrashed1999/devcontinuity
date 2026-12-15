@@ -159,8 +159,8 @@ export function ApiTokensSettings() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-foreground">{r.name}</span>
-                    <span className="rounded-md border border-border bg-secondary px-1.5 py-0.5 text-[11px]">{t[kindKey[r.kind] ?? 'tokenKindUser']}</span>
-                    {r.revokedAt && <span className="rounded-md border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[11px]">{t.tokenRevoked}</span>}
+                    <span className="rounded-md border border-border bg-secondary px-1.5 py-0.5 text-xs">{t[kindKey[r.kind] ?? 'tokenKindUser']}</span>
+                    {r.revokedAt && <span className="rounded-md border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-xs">{t.tokenRevoked}</span>}
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span className="font-mono" dir="ltr">••••{r.last4}</span>

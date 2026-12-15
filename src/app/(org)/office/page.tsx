@@ -3,7 +3,9 @@ import type { Decision } from '@/modules/org/ui';
 import { OfficeClient, type OfficeDepartment, type OfficeRole } from '@/modules/org/office-ui';
 import { officeSnapshot, officeTwoDThreshold } from '@/modules/org/office-api';
 import { ensureDb, prisma } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('office');
 
 export const dynamic = 'force-dynamic';
 

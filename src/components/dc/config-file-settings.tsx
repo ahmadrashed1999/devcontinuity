@@ -199,9 +199,9 @@ export function ConfigFileSettings({ aiOrg }: { aiOrg: boolean }) {
                 {preview.changes.map((c, i) => (
                   <div key={`${c.entity}-${c.key}-${i}`} className="rounded-lg border border-border bg-background/40 p-3 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">{entityLabel(c.entity)}</span>
+                      <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{entityLabel(c.entity)}</span>
                       <span className="font-mono font-medium text-foreground" dir="ltr">{c.key}</span>
-                      <span className={`rounded border px-1.5 py-0.5 text-[10px] ${actionClass(c.action)}`}>{actionLabel(c.action)}</span>
+                      <span className={`rounded border px-1.5 py-0.5 text-xs ${actionClass(c.action)}`}>{actionLabel(c.action)}</span>
                     </div>
                     <ul className="mt-1.5 space-y-1 text-muted-foreground">
                       {c.changes.map((ch, j) => (

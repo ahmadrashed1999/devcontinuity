@@ -492,7 +492,7 @@ async function sendToOwner(item: Item, ev: Evidence) {
       const opts = kids.filter((k) => k.status === 'owner_review').map((k, i) => ({ id: `pick:${k.id}`, label: `Merge ${String.fromCharCode(65 + i)} (${k.executor})` }));
       const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: 'ceo', departmentId: parent.departmentId }) : null;
       await db.decisionRequest.create({ data: { kind: 'compare', title: `Compare results: ${parent.title}`, question: 'Two agents worked on the same task in separate worktrees. Pick the one to merge, or reject both.', context: kids.map((k, i) => `### ${String.fromCharCode(65 + i)} — ${k.executor} (${k.status})\n${parseJson<Evidence>(k.evidence, {}).diffStat ?? ''}\nReview: ${parseJson<Evidence>(k.evidence, {}).review?.summary ?? '—'}\nCost: $${k.costUsd.toFixed(2)}`).join('\n\n'), options: JSON.stringify([...opts, { id: 'reject', label: 'Reject both' }]), workItemId: parent.id, orderId: parent.orderId, fromRoleKey: 'ceo', assigneeUserId } });
-      await notify('info', 'Side-by-side results are ready', parent.title, '/owner/reviews');
+      await notify('info', 'Side-by-side results are ready', parent.title, '/owner/decisions?view=review');
     }
     return;
   }
@@ -506,7 +506,7 @@ async function sendToOwner(item: Item, ev: Evidence) {
   const risk = ev.security && 'risk' in ev.security && ev.security.risk !== 'none' ? `Security: ${ev.security.risk}` : ev.qa && 'passed' in ev.qa && !ev.qa.passed ? 'Tests failed' : ev.review?.verdict === 'changes' ? 'Head review still has open issues' : null;
   const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: fresh.roleKey, departmentId: fresh.departmentId }) : null;
   await db.decisionRequest.create({ data: { kind: isCode ? 'merge' : 'artifact', title: `${isCode ? 'Review code' : 'Review deliverable'}: ${fresh.title}`, question: isCode ? `Branch ${fresh.branch} is ready.` : 'The deliverable is ready.', context, options: JSON.stringify(options), recommendation: risk ? `Review carefully: ${risk}.` : 'Reviewed by the department head; ready for your decision.', risk, costUsd: fresh.costUsd, workItemId: fresh.id, orderId: fresh.orderId, fromRoleKey: fresh.roleKey, assigneeUserId } });
-  await notify(risk ? 'warning' : 'info', 'Work is ready for your review', fresh.title, '/owner/reviews');
+  await notify(risk ? 'warning' : 'info', 'Work is ready for your review', fresh.title, '/owner/decisions?view=review');
 }
 
 async function processItem(id: string) {

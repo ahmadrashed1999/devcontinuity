@@ -147,10 +147,10 @@ export function PeopleCsvImport({ onImported, compact = false }: { onImported?: 
                 <div key={`${r.row}-${r.email}`} className="rounded-md border border-border bg-card p-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-muted-foreground">{t.csvRow} {r.row}</span>
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] ${statusClass(r.action)}`}>{statusLabel(r.action)}</span>
+                    <span className={`rounded border px-1.5 py-0.5 text-xs ${statusClass(r.action)}`}>{statusLabel(r.action)}</span>
                     <span className="font-medium text-foreground">{r.name || '—'}</span>
                     <span className="font-mono text-muted-foreground" dir="ltr">{r.email}</span>
-                    {r.roleKey && <span className="ms-auto font-mono text-[10px] text-muted-foreground" dir="ltr">{r.roleKey}</span>}
+                    {r.roleKey && <span className="ms-auto font-mono text-xs text-muted-foreground" dir="ltr">{r.roleKey}</span>}
                   </div>
                   <div className="mt-1 text-muted-foreground">{r.department} · {r.title}{r.manager ? ` · ${r.manager}` : ''}</div>
                   {r.errors.length > 0 && <ul className="mt-1 list-disc space-y-0.5 ps-5 text-danger">{r.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}

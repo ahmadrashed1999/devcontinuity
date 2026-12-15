@@ -158,7 +158,7 @@ export function SetupWizard({ projects, aiOrg: initialAiOrg }: { projects: { id:
             onClick={() => { setStep(i); setErr(null); }}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${step === i ? 'border-primary bg-primary/15 text-foreground' : i < step ? 'border-border text-foreground hover:bg-secondary' : 'border-border text-muted-foreground hover:bg-secondary'}`}
           >
-            <span className="grid size-4 place-items-center rounded-full border border-current text-[10px]">{i < step ? <Check className="size-2.5" /> : i + 1}</span>
+            <span className="grid size-4 place-items-center rounded-full border border-current text-xs">{i < step ? <Check className="size-2.5" /> : i + 1}</span>
             {s.label}
           </button>
         ))}
@@ -191,7 +191,7 @@ export function SetupWizard({ projects, aiOrg: initialAiOrg }: { projects: { id:
                       <label key={m.id || 'auto'} className={`flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm ${m.ok ? 'border-border bg-background/40' : 'border-border bg-background/20 text-muted-foreground'}`}>
                         <input type="radio" name="setup-signin-method" value={m.id} checked={signInMethod === m.id} disabled={!m.ok} onChange={() => setSignInMethod(m.id)} />
                         <span>{m.label}</span>
-                        {m.id && <span className={`ms-auto rounded border px-1.5 py-0.5 text-[10px] ${m.ok ? 'border-success/40 text-success' : 'border-border text-muted-foreground'}`}>{m.ok ? t.setupConfigured : t.setupNotConfigured}</span>}
+                        {m.id && <span className={`ms-auto rounded border px-1.5 py-0.5 text-xs ${m.ok ? 'border-success/40 text-success' : 'border-border text-muted-foreground'}`}>{m.ok ? t.setupConfigured : t.setupNotConfigured}</span>}
                       </label>
                     ))}
                   </div>

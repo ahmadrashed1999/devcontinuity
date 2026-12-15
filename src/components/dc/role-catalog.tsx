@@ -115,7 +115,7 @@ export function RoleCatalog({ aiOrg }: { aiOrg?: boolean }) {
                 <Briefcase className="size-4 text-primary" />
                 {lang === 'ar' && item.titleAr ? item.titleAr : item.title}
               </CardTitle>
-              <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 <span className="rounded border border-border px-1.5 py-0.5">{item.level === 'head' ? t.catalogHead : t.catalogWorker}</span>
                 <span className="rounded border border-border px-1.5 py-0.5">{t.catalogAutonomy}: {item.autonomy}</span>
                 <span className="rounded border border-border px-1.5 py-0.5 font-mono" dir="ltr">{item.modelRoute}</span>

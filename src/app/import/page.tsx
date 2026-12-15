@@ -2,7 +2,9 @@ import { ImportCenter } from '@/components/dc/import-center';
 import { PageHeader } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { fmtDate } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('import');
 
 export const dynamic = 'force-dynamic';
 
@@ -19,15 +21,15 @@ export default async function ImportPage() {
       <ImportCenter projects={projects} />
       {jobs.length > 0 && (
         <div className="mt-8">
-          <h2 className="mb-2 text-sm font-semibold text-slate-300">{t.importHistory}</h2>
+          <h2 className="mb-2 text-sm font-semibold text-fg-secondary">{t.importHistory}</h2>
           <div className="overflow-hidden rounded-xl border border-border">
             <table className="w-full text-xs">
               <tbody>
                 {jobs.map((j) => (
                   <tr key={j.id} className="border-t border-border first:border-0">
                     <td className="p-2 text-muted-foreground">{fmtDate(j.createdAt)}</td>
-                    <td className={`p-2 ${j.status === 'completed' ? 'text-success' : j.status === 'failed' ? 'text-danger' : 'text-slate-300'}`}>{j.status}</td>
-                    <td className="p-2 text-slate-400">{j.error ?? j.message}</td>
+                    <td className={`p-2 ${j.status === 'completed' ? 'text-success' : j.status === 'failed' ? 'text-danger' : 'text-fg-secondary'}`}>{j.status}</td>
+                    <td className="p-2 text-muted-foreground">{j.error ?? j.message}</td>
                   </tr>
                 ))}
               </tbody>

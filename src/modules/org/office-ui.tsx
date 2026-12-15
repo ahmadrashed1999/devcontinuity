@@ -164,7 +164,7 @@ interface ActivityData {
   killSwitch: boolean;
 }
 
-type Tab = 'floor' | 'org' | 'rules' | 'library' | 'team' | 'waiting';
+type Tab = 'floor' | 'rules' | 'library' | 'team';
 type RoleTab = 'profile' | 'files' | 'tasks' | 'chat';
 
 const WORK_KEY: Record<string, keyof Dict> = {
@@ -253,10 +253,10 @@ function Sheet({ title, subtitle, onClose, t, children, wide }: { title: string;
       >
         <header className="flex items-start gap-2 border-b border-border px-4 py-3">
           <div className="min-w-0">
-            <h2 className="truncate font-semibold text-white">{title}</h2>
+            <h2 className="truncate font-semibold text-foreground">{title}</h2>
             {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label={t.officeClose} className="ms-auto rounded-md p-1 text-slate-400 hover:bg-secondary hover:text-white">
+          <button type="button" onClick={onClose} aria-label={t.officeClose} className="ms-auto rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground">
             <X className="size-4" />
           </button>
         </header>
@@ -402,11 +402,11 @@ function Floor2D({
 function MiniMap({ floor, roles, positions, t, onFocus }: { floor: Floor; roles: OfficeRole[]; positions: Record<string, Point>; t: Dict; onFocus: (x: number, y: number) => void }) {
   const byKey = useMemo(() => new Map(roles.map((r) => [r.key, r])), [roles]);
   return (
-    <div className="absolute bottom-3 start-3 z-10 w-44 rounded-lg border border-border/80 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur">
-      <div className="mb-1 flex items-center gap-1 text-[10px] text-slate-300"><MapIcon className="size-3" /> {t.officeMiniMap}</div>
+    <div className="absolute bottom-3 start-3 z-10 w-44 rounded-lg border border-border/80 bg-sunken/85 p-1.5 shadow-xl backdrop-blur">
+      <div className="mb-1 flex items-center gap-1 text-xs text-fg-secondary"><MapIcon className="size-3" /> {t.officeMiniMap}</div>
       <svg
         viewBox={`0 0 ${floor.width} ${floor.height}`}
-        className="h-28 w-full cursor-crosshair rounded bg-slate-900/70"
+        className="h-28 w-full cursor-crosshair rounded bg-card/70"
         role="button"
         tabIndex={0}
         aria-label={t.officeMiniMapHint}
@@ -430,7 +430,7 @@ function MiniMap({ floor, roles, positions, t, onFocus }: { floor: Floor; roles:
           return <circle key={key} cx={p.x} cy={p.y} r={0.55} fill={role ? STATUS_COLOR[role.status] : '#94a3b8'} />;
         })}
       </svg>
-      <div className="mt-1 text-[9px] text-slate-400">{t.officeMiniMapHint}</div>
+      <div className="mt-1 text-[9px] text-muted-foreground">{t.officeMiniMapHint}</div>
     </div>
   );
 }
@@ -439,11 +439,11 @@ function MiniMap({ floor, roles, positions, t, onFocus }: { floor: Floor; roles:
 function AvatarBust({ config, size = 88 }: { config: AvatarConfig; size?: number }) {
   const hair = config.hairColor;
   return (
-    <div className="relative shrink-0 overflow-hidden rounded-full border border-border bg-slate-800" style={{ width: size, height: size }}>
+    <div className="relative shrink-0 overflow-hidden rounded-full border border-border bg-surface-hover" style={{ width: size, height: size }}>
       <div className="absolute left-1/2 top-[42%] h-[46%] w-[58%] -translate-x-1/2 rounded-t-[45%]" style={{ background: config.shirt }} />
       <div className="absolute left-1/2 top-[20%] size-[36%] -translate-x-1/2 rounded-full" style={{ background: config.skin }} />
-      <div className="absolute left-[34%] top-[32%] size-[4%] rounded-full bg-slate-900" />
-      <div className="absolute left-[60%] top-[32%] size-[4%] rounded-full bg-slate-900" />
+      <div className="absolute left-[34%] top-[32%] size-[4%] rounded-full bg-card" />
+      <div className="absolute left-[60%] top-[32%] size-[4%] rounded-full bg-card" />
       {config.hairStyle === 'long' && <div className="absolute left-1/2 top-[27%] h-[32%] w-[45%] -translate-x-1/2 rounded-b-lg" style={{ background: hair }} />}
       {config.hairStyle !== 'buzz' && <div className="absolute left-1/2 top-[14%] h-[15%] w-[38%] -translate-x-1/2 rounded-t-full" style={{ background: hair }} />}
       {config.hairStyle === 'buzz' && <div className="absolute left-1/2 top-[17%] h-[8%] w-[35%] -translate-x-1/2 rounded-full" style={{ background: hair }} />}
@@ -461,7 +461,7 @@ function AvatarPanel({ avatar, t, onSave, onClose }: { avatar: AvatarConfig; t: 
         <div className="flex items-center gap-4">
           <AvatarBust config={draft} size={110} />
           <div className="text-sm">
-            <div className="text-lg font-semibold text-white">{draft.name || t.officeYou}</div>
+            <div className="text-lg font-semibold text-foreground">{draft.name || t.officeYou}</div>
             <div className="text-xs text-muted-foreground">{t.officeAvatar}</div>
           </div>
         </div>
@@ -479,7 +479,7 @@ function AvatarPanel({ avatar, t, onSave, onClose }: { avatar: AvatarConfig; t: 
           <div className="mb-1 text-xs text-muted-foreground">{t.officeHairStyle}</div>
           <div className="flex flex-wrap gap-1.5">
             {HAIR_STYLE_IDS.map((s) => (
-              <button key={s} type="button" onClick={() => setDraft({ ...draft, hairStyle: s })} className={cn('rounded-md border px-2 py-1 text-xs', draft.hairStyle === s ? 'border-primary bg-primary/15 text-white' : 'border-border text-slate-300')}>
+              <button key={s} type="button" onClick={() => setDraft({ ...draft, hairStyle: s })} className={cn('rounded-md border px-2 py-1 text-xs', draft.hairStyle === s ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-fg-secondary')}>
                 {t[`officeHair${s[0].toUpperCase()}${s.slice(1)}` as keyof Dict] as string}
               </button>
             ))}
@@ -516,16 +516,15 @@ const inputCls = 'h-9 w-full rounded-lg border border-border bg-background px-2 
 function AgentSelect({ t, value, onChange }: { t: Dict; value: string; onChange: (v: string) => void }) {
   const [info, setInfo] = useState<AgentsInfo | null>(null);
   const [manage, setManage] = useState(false);
-  const reload = useCallback(async () => {
-    try {
-      setInfo(await api<AgentsInfo>('executors'));
-    } catch {
-      setInfo({ builtin: Object.keys(BUILTIN_AGENT_NAMES), custom: [], presets: [] });
-    }
-  }, []);
+  const load = () => api<AgentsInfo>('executors').catch(() => ({ builtin: Object.keys(BUILTIN_AGENT_NAMES), custom: [], presets: [] }));
+  const reload = useCallback(async () => setInfo(await load()), []);
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    let live = true;
+    load().then((v) => live && setInfo(v));
+    return () => {
+      live = false;
+    };
+  }, []);
   const builtin = info?.builtin ?? Object.keys(BUILTIN_AGENT_NAMES);
   const custom = info?.custom ?? [];
   const known = builtin.includes(value) || custom.some((c) => `custom:${c.key}` === value);
@@ -536,7 +535,7 @@ function AgentSelect({ t, value, onChange }: { t: Dict; value: string; onChange:
         {custom.map((c) => <option key={c.key} value={`custom:${c.key}`}>{c.name}</option>)}
         {!known && <option value={value}>{value}</option>}
       </select>
-      <button type="button" onClick={() => setManage(true)} disabled={!info} title={t.officeManageAgents as string} className="h-9 shrink-0 rounded-lg border border-border px-2 text-xs text-slate-300 hover:bg-secondary disabled:opacity-50">{t.officeAgentsShort}</button>
+      <button type="button" onClick={() => setManage(true)} disabled={!info} title={t.officeManageAgents as string} className="h-9 shrink-0 rounded-lg border border-border px-2 text-xs text-fg-secondary hover:bg-secondary disabled:opacity-50">{t.officeAgentsShort}</button>
       {/* Portal: the sheet must not live inside the surrounding form's <label>. */}
       {manage && info && createPortal(<AgentsSheet t={t} info={info} onClose={() => setManage(false)} onSaved={reload} />, document.body)}
     </div>
@@ -572,10 +571,10 @@ function AgentsSheet({ t, info, onClose, onSaved }: { t: Dict; info: AgentsInfo;
         {unused.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {t.officeAgentsPresets}
-            {unused.map((p) => <button key={p.key} type="button" onClick={() => setRows((rs) => [...rs, toRow(p)])} className="rounded-md border border-border px-2 py-1 text-slate-300 hover:bg-secondary">+ {p.name}</button>)}
+            {unused.map((p) => <button key={p.key} type="button" onClick={() => setRows((rs) => [...rs, toRow(p)])} className="rounded-md border border-border px-2 py-1 text-fg-secondary hover:bg-secondary">+ {p.name}</button>)}
           </div>
         )}
-        <p className="text-[11px] text-muted-foreground">{t.officeAgentsPresetNote}</p>
+        <p className="text-xs text-muted-foreground">{t.officeAgentsPresetNote}</p>
         {!rows.length && <p className="text-sm text-muted-foreground">{t.officeAgentsNone}</p>}
         {rows.map((r, i) => (
           <div key={i} className="space-y-2 rounded-lg border border-border p-3">
@@ -595,7 +594,7 @@ function AgentsSheet({ t, info, onClose, onSaved }: { t: Dict; info: AgentsInfo;
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setRows((rs) => [...rs, { key: '', name: '', command: '', args: [], argsText: '', input: 'stdin' }])} className="h-9 rounded-lg border border-border px-3 text-sm text-slate-300 hover:bg-secondary">+ {t.officeAgentAdd}</button>
+          <button type="button" onClick={() => setRows((rs) => [...rs, { key: '', name: '', command: '', args: [], argsText: '', input: 'stdin' }])} className="h-9 rounded-lg border border-border px-3 text-sm text-fg-secondary hover:bg-secondary">+ {t.officeAgentAdd}</button>
           <button type="button" onClick={save} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {t.officeAgentsSave}</button>
         </div>
         {err && <p className="text-sm text-danger">{err}</p>}
@@ -833,46 +832,46 @@ function MeetingPanel({ t, lang, roles, departments, onClose, onChanged, onMeeti
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} {t.officeSendIdea}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">{departmentKey ? t.officeMeetingDeptHint : t.officeMeetingHint}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{departmentKey ? t.officeMeetingDeptHint : t.officeMeetingHint}</p>
           {err && <p className="mt-2 text-sm text-danger">{err}</p>}
         </div>
         {orderId && (
           <div className="rounded-xl border border-border bg-background/50 p-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">{t.officeOrderStatus}:</span>
-              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-slate-200">{order ? workLabel(t, order.order.status) : t.officePolling}</span>
+              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-foreground">{order ? workLabel(t, order.order.status) : t.officePolling}</span>
               {order && !terminal.includes(order.order.status) && <Loader2 className="size-3.5 animate-spin text-cyan" />}
-              <Link href={`/owner/orders?order=${orderId}`} className="ms-auto inline-flex items-center gap-1 text-xs text-primary">{t.officeOpenTask} <ArrowUpRight className="size-3" /></Link>
+              <Link href={`/owner/orders?order=${orderId}`} className="ms-auto inline-flex items-center gap-1 text-xs text-primary-text">{t.officeOpenTask} <ArrowUpRight className="size-3" /></Link>
             </div>
             {order?.order.error && <p className="mt-1 text-xs text-danger">{order.order.error}</p>}
             {order?.order.plan?.summary && (
               <div className="mt-2">
-                <div className="text-xs font-semibold text-slate-300">{t.officePlan}</div>
+                <div className="text-xs font-semibold text-fg-secondary">{t.officePlan}</div>
                 <Md text={order.order.plan.summary} />
               </div>
             )}
             {pendingPlan && <div className="mt-2"><DecisionCard d={pendingPlan} /></div>}
             {tasks.length > 0 && (
               <div className="mt-3 space-y-3">
-                <div className="text-xs font-semibold text-slate-300">{t.officeSubTasks}</div>
+                <div className="text-xs font-semibold text-fg-secondary">{t.officeSubTasks}</div>
                 {[...grouped.entries()].map(([roleKey, list]) => {
                   const r = roles.find((x) => x.key === roleKey);
                   return (
                     <div key={roleKey} className="rounded-lg border border-border bg-card p-2">
-                      <div className="mb-1 flex items-center gap-2 text-sm text-slate-200">
-                        <Clock className="size-3.5 text-slate-500" />
+                      <div className="mb-1 flex items-center gap-2 text-sm text-foreground">
+                        <Clock className="size-3.5 text-subtle" />
                         {r ? roleName(t, lang, r) : roleKey}
-                        <span className="font-mono text-[10px] text-slate-500">{roleKey}</span>
+                        <span className="font-mono text-xs text-subtle">{roleKey}</span>
                       </div>
                       {list.map((task) => (
                         <div key={task.id} className="border-t border-border/50 py-1.5 first:border-0">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className={cn('rounded px-1.5 py-0.5', task.status === 'done' ? 'bg-success/15 text-success' : task.status === 'owner_review' ? 'bg-warning/15 text-warning' : task.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary text-slate-300')}>{workLabel(t, task.status)}</span>
-                            <span className="text-slate-200">{task.title}</span>
+                            <span className={cn('rounded px-1.5 py-0.5', task.status === 'done' ? 'bg-success/15 text-success' : task.status === 'owner_review' ? 'bg-warning/15 text-warning' : task.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary text-fg-secondary')}>{workLabel(t, task.status)}</span>
+                            <span className="text-foreground">{task.title}</span>
                           </div>
                           {task.result && (
                             <details className="mt-1">
-                              <summary className="cursor-pointer text-[11px] text-primary">{t.officeOutput}</summary>
+                              <summary className="cursor-pointer text-xs text-primary-text">{t.officeOutput}</summary>
                               <div className="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background/60 p-2"><Md text={task.result} /></div>
                             </details>
                           )}
@@ -883,7 +882,7 @@ function MeetingPanel({ t, lang, roles, departments, onClose, onChanged, onMeeti
                 })}
               </div>
             )}
-            {order && !terminal.includes(order.order.status) && <p className="mt-2 text-[11px] text-muted-foreground">{t.officePolling}</p>}
+            {order && !terminal.includes(order.order.status) && <p className="mt-2 text-xs text-muted-foreground">{t.officePolling}</p>}
           </div>
         )}
         {orderId && !order && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {t.officeMeetingSent}</div>}
@@ -1066,7 +1065,7 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
     <Sheet title={role ? roleName(t, lang, role) : roleKey} subtitle={`${roleKey}${department ? ` · ${deptName(lang, department)}` : ''}${role ? ` · ${t[STATUS_KEY[role.status]]}` : ''}`} onClose={onClose} t={t} wide>
       <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label={t.officeRoleTab}>
         {tabs.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cn('rounded-md border px-2.5 py-1 text-xs', tab === x.id ? 'border-primary bg-primary/15 text-white' : 'border-border text-slate-400 hover:bg-secondary')}>
+          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cn('rounded-md border px-2.5 py-1 text-xs', tab === x.id ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary')}>
             {x.label}
             {x.id === 'files' && detail ? ` (${detail.files.length})` : ''}
             {x.id === 'tasks' && detail ? ` (${detail.tasks.length})` : ''}
@@ -1154,12 +1153,12 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
           {detail.files.map((f) => (
             <div key={f.name} className="rounded-lg border border-border bg-background/40 p-2">
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setOpenFile(openFile === f.name ? null : f.name)} className="flex-1 text-start font-mono text-xs text-slate-200 hover:text-primary">
-                  {f.name} <span className="text-slate-500">({f.bytes} B)</span>
+                <button type="button" onClick={() => setOpenFile(openFile === f.name ? null : f.name)} className="flex-1 text-start font-mono text-xs text-foreground hover:text-primary-text">
+                  {f.name} <span className="text-subtle">({f.bytes} B)</span>
                 </button>
                 <button type="button" onClick={() => remove(f.name)} aria-label={`${t.officeDelete} ${f.name}`} className="rounded p-1 text-red-300 hover:bg-danger/10"><Trash2 className="size-3.5" /></button>
               </div>
-              {openFile === f.name && <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-black/30 p-2 text-xs text-slate-300" dir="auto">{f.content || '—'}</pre>}
+              {openFile === f.name && <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-sunken p-2 text-xs text-fg-secondary" dir="auto">{f.content || '—'}</pre>}
             </div>
           ))}
           <div className="rounded-lg border border-dashed border-border p-3">
@@ -1179,16 +1178,16 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
           {detail.tasks.map((x) => (
             <div key={x.id} className="rounded-lg border border-border bg-background/40 p-2">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className={cn('rounded px-1.5 py-0.5 text-[11px]', x.status === 'done' ? 'bg-success/15 text-success' : x.status === 'owner_review' ? 'bg-warning/15 text-warning' : x.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary text-slate-300')}>{workLabel(t, x.status)}</span>
-                <span className="text-slate-200">{x.title}</span>
-                <button type="button" onClick={() => retry(x.id)} disabled={busy} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[11px] text-slate-300 hover:bg-secondary disabled:opacity-50">
+                <span className={cn('rounded px-1.5 py-0.5 text-xs', x.status === 'done' ? 'bg-success/15 text-success' : x.status === 'owner_review' ? 'bg-warning/15 text-warning' : x.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary text-fg-secondary')}>{workLabel(t, x.status)}</span>
+                <span className="text-foreground">{x.title}</span>
+                <button type="button" onClick={() => retry(x.id)} disabled={busy} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-secondary disabled:opacity-50">
                   <RotateCw className="size-3" /> {t.officeTaskRetry}
                 </button>
-                {x.orderId && <Link href={`/owner/orders?order=${x.orderId}`} className="ms-auto text-[11px] text-primary">{t.officeOpenTask}</Link>}
+                {x.orderId && <Link href={`/owner/orders?order=${x.orderId}`} className="ms-auto text-xs text-primary-text">{t.officeOpenTask}</Link>}
               </div>
               {x.result && (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[11px] text-primary">{t.officeOutput}</summary>
+                  <summary className="cursor-pointer text-xs text-primary-text">{t.officeOutput}</summary>
                   <div className="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background/60 p-2"><Md text={x.result} /></div>
                 </details>
               )}
@@ -1203,9 +1202,9 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
             {detail.chat.messages.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t.officeChatEmpty}</p>}
             {detail.chat.messages.map((m) => (
               <div key={m.id} className={cn('max-w-[90%]', m.role === 'user' ? 'ms-auto' : '')}>
-                {m.authorName && <div className={cn('mb-0.5 text-[10px] text-muted-foreground', m.role === 'user' ? 'text-end' : '')}>{m.authorName}</div>}
-                <div className={cn('rounded-lg px-2.5 py-1.5 text-sm', m.role === 'user' ? 'bg-primary/20 text-slate-100' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
-                {m.model && <div className="text-[10px] text-slate-500">{m.model === 'human' ? (m.authorName ?? t.officeHumanLabel) : m.model}</div>}
+                {m.authorName && <div className={cn('mb-0.5 text-xs text-muted-foreground', m.role === 'user' ? 'text-end' : '')}>{m.authorName}</div>}
+                <div className={cn('rounded-lg px-2.5 py-1.5 text-sm', m.role === 'user' ? 'bg-primary/20 text-foreground' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
+                {m.model && <div className="text-xs text-subtle">{m.model === 'human' ? (m.authorName ?? t.officeHumanLabel) : m.model}</div>}
               </div>
             ))}
             {busy && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {t.officeThinking}</div>}
@@ -1222,7 +1221,7 @@ function RolePanel({ roleKey, initialTab, t, lang, roles, departments, onClose, 
               <button type="button" onClick={sendDelegate} disabled={busy || (!delegate.trim() && !chat.trim())} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-cyan/40 px-3 text-sm text-cyan disabled:opacity-50">
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} {t.officeSendToTeam}
               </button>
-              <p className="mt-1 text-[10px] text-muted-foreground">{t.officeDelegateDeptHint}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t.officeDelegateDeptHint}</p>
             </details>
           </div>
         </div>
@@ -1247,7 +1246,7 @@ function OrdersSheet({ t, orders, onClose, onCancel, onRefresh }: { t: Dict; ord
   return (
     <Sheet title={t.officeOrders} subtitle={t.officeOrdersHint} onClose={onClose} t={t} wide>
       <div className="space-y-2">
-        <button type="button" onClick={onRefresh} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs text-slate-300 hover:bg-secondary"><RotateCw className="size-3.5" /> {t.officeRefresh}</button>
+        <button type="button" onClick={onRefresh} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs text-fg-secondary hover:bg-secondary"><RotateCw className="size-3.5" /> {t.officeRefresh}</button>
         {orders.length === 0 && <p className="text-sm text-muted-foreground">{t.officeOrdersEmpty}</p>}
         {orders.map((o) => {
           const tasks = detail?.order.id === o.id ? detail.items.filter((i) => i.kind === 'task') : [];
@@ -1256,28 +1255,28 @@ function OrdersSheet({ t, orders, onClose, onCancel, onRefresh }: { t: Dict; ord
           return (
             <div key={o.id} className="rounded-lg border border-border bg-background/40 p-2">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className={cn('rounded px-1.5 py-0.5 text-[11px]', o.status === 'done' ? 'bg-success/15 text-success' : o.status === 'failed' || o.status === 'cancelled' ? 'bg-danger/15 text-danger' : 'bg-secondary text-slate-300')}>{workLabel(t, o.status)}</span>
-                <button type="button" onClick={() => setExpanded(expanded === o.id ? null : o.id)} className="min-w-0 flex-1 truncate text-start text-slate-200 hover:text-primary">{o.title}</button>
-                <span className="text-[11px] text-muted-foreground">{o._count.workItems} {t.officeTasksTab.toLowerCase()}</span>
+                <span className={cn('rounded px-1.5 py-0.5 text-xs', o.status === 'done' ? 'bg-success/15 text-success' : o.status === 'failed' || o.status === 'cancelled' ? 'bg-danger/15 text-danger' : 'bg-secondary text-fg-secondary')}>{workLabel(t, o.status)}</span>
+                <button type="button" onClick={() => setExpanded(expanded === o.id ? null : o.id)} className="min-w-0 flex-1 truncate text-start text-foreground hover:text-primary-text">{o.title}</button>
+                <span className="text-xs text-muted-foreground">{o._count.workItems} {t.officeTasksTab.toLowerCase()}</span>
                 {!['done', 'cancelled', 'failed', 'rejected'].includes(o.status) && (
-                  <button type="button" onClick={() => onCancel(o.id)} className="rounded border border-danger/40 px-1.5 py-0.5 text-[11px] text-red-300 hover:bg-danger/10">{t.officeCancelOrder}</button>
+                  <button type="button" onClick={() => onCancel(o.id)} className="rounded border border-danger/40 px-1.5 py-0.5 text-xs text-red-300 hover:bg-danger/10">{t.officeCancelOrder}</button>
                 )}
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <div className="h-1.5 flex-1 overflow-hidden rounded bg-secondary"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div>
-                <span className="text-[10px] text-muted-foreground">{expanded === o.id && tasks.length ? fill(t.officeOrderProgress as string, { done, total: tasks.length }) : `${progress}%`}</span>
+                <span className="text-xs text-muted-foreground">{expanded === o.id && tasks.length ? fill(t.officeOrderProgress as string, { done, total: tasks.length }) : `${progress}%`}</span>
               </div>
               {expanded === o.id && detail && (
                 <div className="mt-2 space-y-1 border-t border-border/60 pt-2">
                   {detail.order.error && <p className="text-xs text-danger">{detail.order.error}</p>}
                   {tasks.map((x) => (
-                    <div key={x.id} className="flex items-center gap-2 text-xs text-slate-300">
-                      <span className={cn('rounded px-1 py-0.5 text-[10px]', x.status === 'done' ? 'bg-success/15 text-success' : x.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary')}>{workLabel(t, x.status)}</span>
+                    <div key={x.id} className="flex items-center gap-2 text-xs text-fg-secondary">
+                      <span className={cn('rounded px-1 py-0.5 text-xs', x.status === 'done' ? 'bg-success/15 text-success' : x.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-secondary')}>{workLabel(t, x.status)}</span>
                       <span className="truncate">{x.title}</span>
-                      <span className="ms-auto font-mono text-[10px] text-slate-500">{x.roleKey}</span>
+                      <span className="ms-auto font-mono text-xs text-subtle">{x.roleKey}</span>
                     </div>
                   ))}
-                  <Link href={`/owner/orders?order=${o.id}`} className="inline-flex items-center gap-1 text-xs text-primary">{t.officeOpenOrder} <ArrowUpRight className="size-3" /></Link>
+                  <Link href={`/owner/orders?order=${o.id}`} className="inline-flex items-center gap-1 text-xs text-primary-text">{t.officeOpenOrder} <ArrowUpRight className="size-3" /></Link>
                 </div>
               )}
               {expanded === o.id && !detail && <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> …</div>}
@@ -1300,13 +1299,13 @@ function ActivityTicker({ items, roles, t, onOpen }: { items: ActivityRun[]; rol
   };
   return (
     <div className="mt-4 flex items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 py-2" aria-live="polite">
-      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-cyan"><Sparkles className="size-3.5" /> {t.officeActivity}</span>
-      <div className="flex min-w-0 gap-2 overflow-x-auto text-[11px]">
+      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-cyan"><Sparkles className="size-3.5" /> {t.officeActivity}</span>
+      <div className="flex min-w-0 gap-2 overflow-x-auto text-xs">
         {items.length === 0 && <span className="text-muted-foreground">{t.officeActivityEmpty}</span>}
         {items.map((run) => {
           const role = roles.find((r) => r.key === run.role?.key || r.title === run.role?.title);
           return (
-            <button key={run.id} type="button" disabled={!role} onClick={() => role && onOpen(role.key)} className={cn('shrink-0 rounded-md border border-border/60 px-2 py-1 text-start', role ? 'text-slate-300 hover:border-primary/50 hover:text-white' : 'text-muted-foreground')}>
+            <button key={run.id} type="button" disabled={!role} onClick={() => role && onOpen(role.key)} className={cn('shrink-0 rounded-md border border-border/60 px-2 py-1 text-start', role ? 'text-fg-secondary hover:border-primary/50 hover:text-foreground' : 'text-muted-foreground')}>
               {text(run)}
             </button>
           );
@@ -1364,44 +1363,6 @@ function useFloorSimulation(floor: Floor, roles: OfficeRole[], lite: boolean, re
 }
 
 // ---------------- other tabs ----------------
-function OrgTree({ roles, t, lang, onSelect }: { roles: OfficeRole[]; t: Dict; lang: 'en' | 'ar'; onSelect: (k: string) => void }) {
-  const children = useMemo(() => {
-    const m = new Map<string, OfficeRole[]>();
-    for (const r of roles) {
-      const p = r.reportsToKey && roles.some((x) => x.key === r.reportsToKey) ? r.reportsToKey : 'ceo';
-      m.set(p, [...(m.get(p) ?? []), r]);
-    }
-    return m;
-  }, [roles]);
-  const seen = new Set<string>();
-  const node = (r: OfficeRole, depth: number) => {
-    if (seen.has(r.key)) return null;
-    seen.add(r.key);
-    const kids = children.get(r.key) ?? [];
-    return (
-      <div key={r.key} className="relative" style={{ paddingInlineStart: depth ? 22 : 0 }}>
-        {depth > 0 && <span className="absolute start-2 top-4 h-px w-3 bg-border" aria-hidden="true" />}
-        <button type="button" onClick={() => onSelect(r.key)} className="mb-1 flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-start hover:border-primary/50">
-          <span className="size-2 rounded-full" style={{ background: STATUS_COLOR[r.status] }} />
-          <span className="text-sm font-medium text-slate-100">{roleName(t, lang, r)}</span>
-          <span className="font-mono text-[10px] text-slate-500">{r.key}</span>
-          <span className="rounded bg-secondary px-1.5 text-[10px] text-slate-400">{r.departmentName}</span>
-          <span className="ms-auto text-[11px] text-muted-foreground">{t[STATUS_KEY[r.status]]}{r.open ? ` · ${r.open} ${t.officeTasksTab.toLowerCase()}` : ''}</span>
-        </button>
-        {kids.length > 0 && <div className="border-s border-border ps-2">{kids.map((k) => node(k, depth + 1))}</div>}
-      </div>
-    );
-  };
-  const roots = children.get('ceo') ?? [];
-  return (
-    <div className="rounded-xl border border-border bg-background/40 p-4">
-      <div className="mb-3 inline-flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-sm text-amber-100"><Building2 className="size-4" /> {t.officeCeo}</div>
-      {roots.map((r) => node(r, 0))}
-      {roots.length === 0 && <p className="text-sm text-muted-foreground">{t.officeNoRoles}</p>}
-    </div>
-  );
-}
-
 function RulesTab({ roles, t, lang, onSaved }: { roles: OfficeRole[]; t: Dict; lang: 'en' | 'ar'; onSaved: () => Promise<void> | void }) {
   const [selected, setSelected] = useState(roles[0]?.key ?? '');
   const role = roles.find((r) => r.key === selected);
@@ -1413,10 +1374,10 @@ function RulesTab({ roles, t, lang, onSaved }: { roles: OfficeRole[]; t: Dict; l
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <div className="max-h-[70vh] space-y-1 overflow-auto">
         {roles.map((r) => (
-          <button key={r.key} type="button" onClick={() => { setSelected(r.key); setText(r.instructions); setMsg(null); }} className={cn('block w-full rounded-lg px-3 py-2 text-start text-sm', selected === r.key ? 'bg-primary/15 text-white' : 'text-slate-300 hover:bg-secondary')}>
+          <button key={r.key} type="button" onClick={() => { setSelected(r.key); setText(r.instructions); setMsg(null); }} className={cn('block w-full rounded-lg px-3 py-2 text-start text-sm', selected === r.key ? 'bg-primary/15 text-foreground' : 'text-fg-secondary hover:bg-secondary')}>
             {roleName(t, lang, r)}
-            <span className="ms-2 font-mono text-[10px] text-slate-500">{r.key}</span>
-            <span className="ms-1 text-[10px] text-slate-500">{r.departmentName}</span>
+            <span className="ms-2 font-mono text-xs text-subtle">{r.key}</span>
+            <span className="ms-1 text-xs text-subtle">{r.departmentName}</span>
           </button>
         ))}
       </div>
@@ -1482,19 +1443,19 @@ function LibraryTab({ roles, t, lang }: { roles: OfficeRole[]; t: Dict; lang: 'e
         if (!d.files.length && !done.length) return null;
         return (
           <section key={r.key} className="rounded-xl border border-border bg-card p-3">
-            <h3 className="mb-2 font-semibold text-white">{roleName(t, lang, r)} <span className="font-mono text-[10px] text-slate-500">{r.key}</span></h3>
+            <h3 className="mb-2 font-semibold text-foreground">{roleName(t, lang, r)} <span className="font-mono text-xs text-subtle">{r.key}</span></h3>
             {d.files.map((f) => (
               <div key={f.name} className="border-t border-border/50 py-1.5 first:border-0">
-                <button type="button" onClick={() => setOpenFile(openFile === `${r.key}/${f.name}` ? null : `${r.key}/${f.name}`)} className="flex w-full items-center gap-2 text-start text-sm text-slate-200 hover:text-primary">
+                <button type="button" onClick={() => setOpenFile(openFile === `${r.key}/${f.name}` ? null : `${r.key}/${f.name}`)} className="flex w-full items-center gap-2 text-start text-sm text-foreground hover:text-primary-text">
                   <span className="font-mono text-xs">{f.name}</span>
-                  <span className="ms-auto text-[10px] text-slate-500">{f.bytes} B</span>
+                  <span className="ms-auto text-xs text-subtle">{f.bytes} B</span>
                 </button>
-                {openFile === `${r.key}/${f.name}` && <div className="mt-1 max-h-80 overflow-auto rounded-lg border border-border bg-background/60 p-2"><Md text={f.content || '—'} />{f.truncated && <p className="mt-1 text-[10px] text-warning">{t.officeFileLimit}</p>}</div>}
+                {openFile === `${r.key}/${f.name}` && <div className="mt-1 max-h-80 overflow-auto rounded-lg border border-border bg-background/60 p-2"><Md text={f.content || '—'} />{f.truncated && <p className="mt-1 text-xs text-warning">{t.officeFileLimit}</p>}</div>}
               </div>
             ))}
             {done.map((task) => (
               <details key={task.id} className="border-t border-border/50 py-1.5">
-                <summary className="cursor-pointer text-sm text-slate-200">{task.title} <span className="text-[10px] text-slate-500">{t.officeOutput}</span></summary>
+                <summary className="cursor-pointer text-sm text-foreground">{task.title} <span className="text-xs text-subtle">{t.officeOutput}</span></summary>
                 <div className="mt-1 max-h-96 overflow-auto rounded-lg border border-border bg-background/60 p-2"><Md text={task.result ?? ''} /></div>
               </details>
             ))}
@@ -1540,9 +1501,9 @@ function TeamChatTab({ t }: { t: Dict }) {
         {messages.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t.officeChatEmpty}</p>}
         {messages.map((m) => (
           <div key={m.id} className={cn('max-w-[85%]', m.role === 'user' ? 'ms-auto' : '')}>
-            {m.role === 'user' && m.authorName && <div className="mb-0.5 text-end text-[10px] text-muted-foreground">{m.authorName}</div>}
-            <div className={cn('rounded-xl px-3 py-2 text-sm', m.role === 'user' ? 'bg-primary/20 text-slate-100' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
-            {m.model && <div className="mt-0.5 text-[10px] text-slate-500">{m.model}</div>}
+            {m.role === 'user' && m.authorName && <div className="mb-0.5 text-end text-xs text-muted-foreground">{m.authorName}</div>}
+            <div className={cn('rounded-xl px-3 py-2 text-sm', m.role === 'user' ? 'bg-primary/20 text-foreground' : 'border border-border bg-background/60')} dir="auto"><Md text={m.content} /></div>
+            {m.model && <div className="mt-0.5 text-xs text-subtle">{m.model}</div>}
           </div>
         ))}
         {busy && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {t.officeTeamSending}</div>}
@@ -1553,16 +1514,6 @@ function TeamChatTab({ t }: { t: Dict }) {
         <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} dir="auto" aria-label={t.officeTeamChat} placeholder={t.officeTeamPlaceholder} className="min-h-9 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
         <button type="button" onClick={send} disabled={busy || !input.trim()} aria-label={t.officeSend} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {t.officeSend}</button>
       </div>
-    </div>
-  );
-}
-
-function WaitingTab({ decisions, t }: { decisions: Decision[]; t: Dict }) {
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t.officeWaitingHint}</p>
-      {decisions.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t.officeNoWaiting}</p>}
-      {decisions.map((d) => <DecisionCard key={d.id} d={d} />)}
     </div>
   );
 }
@@ -1820,11 +1771,9 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: 'floor', label: t.officeFloor },
-    { id: 'org', label: t.officeOrgChart },
     { id: 'rules', label: t.officeRules },
     { id: 'library', label: t.officeLibrary },
     { id: 'team', label: t.officeTeamChat },
-    { id: 'waiting', label: t.officeWaiting, badge: decisions.length },
   ];
 
   const scenes = useMemo(
@@ -1848,7 +1797,7 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
   if (!initial.seeded && roles.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border p-8 text-center">
-        <Building2 className="mx-auto mb-3 size-8 text-slate-500" />
+        <Building2 className="mx-auto mb-3 size-8 text-subtle" />
         <p className="mx-auto mb-4 max-w-xl text-sm text-muted-foreground">{t.officeSeedHint}</p>
         <button type="button" onClick={seed} disabled={seeding} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">
           {seeding ? <Loader2 className="size-4 animate-spin" /> : <Building2 className="size-4" />} {t.officeSeed}
@@ -1868,17 +1817,20 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label={t.office}>
         {tabs.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cn('-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors', tab === x.id ? 'border-primary text-white' : 'border-transparent text-muted-foreground hover:text-slate-200')}>
+          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={cn('-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors', tab === x.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             {x.label}
-            {x.badge ? <span className="rounded bg-warning/20 px-1.5 text-[10px] font-semibold text-warning">{x.badge}</span> : null}
+            {x.badge ? <span className="rounded bg-warning/20 px-1.5 text-xs font-semibold text-warning">{x.badge}</span> : null}
           </button>
         ))}
+        <span className="ms-auto" />
+        <Link href="/org" className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{t.officeOrgChart} <ArrowUpRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></Link>
+        <Link href="/owner/decisions" className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{t.officeWaiting}{decisions.length ? <span className="rounded bg-warning/20 px-1.5 text-xs font-semibold text-warning">{decisions.length}</span> : null} <ArrowUpRight className="size-3.5 rtl:-scale-x-100" aria-hidden /></Link>
       </div>
       {err && <div className="mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-red-200">{err}</div>}
       {notice && (
         <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-green-200">
           {notice}
-          <button type="button" onClick={() => setNotice(null)} aria-label={t.officeClose} className="ms-auto text-green-300/70 hover:text-white"><X className="size-3.5" /></button>
+          <button type="button" onClick={() => setNotice(null)} aria-label={t.officeClose} className="ms-auto text-green-300/70 hover:text-foreground"><X className="size-3.5" /></button>
         </div>
       )}
 
@@ -1900,10 +1852,10 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                 <div className="absolute start-0 top-9 z-40 w-72 rounded-lg border border-border bg-card p-1 shadow-2xl">
                   {searchMatches.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t.officeNoMatch}</p>}
                   {searchMatches.map((r) => (
-                    <button key={r.key} type="button" onClick={() => jumpToRole(r)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-xs text-slate-300 hover:bg-secondary">
+                    <button key={r.key} type="button" onClick={() => jumpToRole(r)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-xs text-fg-secondary hover:bg-surface-hover">
                       <span className="truncate">{roleName(t, lang, r)}</span>
-                      <span className="truncate text-[10px] text-muted-foreground">{r.departmentName}</span>
-                      {r.kind === 'human' && <span className="ms-auto rounded border border-cyan/40 px-1 text-[10px] text-cyan">{t.officeHumanLabel}</span>}
+                      <span className="truncate text-xs text-muted-foreground">{r.departmentName}</span>
+                      {r.kind === 'human' && <span className="ms-auto rounded border border-cyan/40 px-1 text-xs text-cyan">{t.officeHumanLabel}</span>}
                     </button>
                   ))}
                 </div>
@@ -1911,26 +1863,26 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-2 py-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-slate-200"><AvatarBust config={avatar} size={22} /> {avatar.name || t.officeYou}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-foreground"><AvatarBust config={avatar} size={22} /> {avatar.name || t.officeYou}</span>
             <div className="relative">
-              <button type="button" onClick={() => { setChatOpen((v) => !v); setChatQuery(''); }} aria-expanded={chatOpen} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary">
+              <button type="button" onClick={() => { setChatOpen((v) => !v); setChatQuery(''); }} aria-expanded={chatOpen} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary">
                 <MessageSquare className="size-3.5" /> {t.officeChatSwitcher}
                 {roles.some(unread) && <span className="size-1.5 rounded-full bg-danger" />}
               </button>
               {chatOpen && (
                 <div className="absolute start-0 top-9 z-40 w-72 rounded-lg border border-border bg-card p-2 shadow-2xl">
                   <div className="mb-1 flex items-center gap-1">
-                    <Search className="size-3.5 text-slate-500" />
-                    <input autoFocus value={chatQuery} onChange={(e) => setChatQuery(e.target.value)} placeholder={t.officeSearchEmployees} className="h-7 flex-1 rounded border border-border bg-background px-1.5 text-xs" />
+                    <Search className="size-3.5 text-subtle" />
+                    <input autoFocus value={chatQuery} onChange={(e) => setChatQuery(e.target.value)} placeholder={t.officeSearchEmployees} aria-label={t.officeSearchEmployees} className="h-7 flex-1 rounded border border-border bg-background px-1.5 text-xs" />
                   </div>
-                  <p className="mb-1 px-1 text-[10px] text-muted-foreground">{t.officeChatSwitcherHint}</p>
+                  <p className="mb-1 px-1 text-xs text-muted-foreground">{t.officeChatSwitcherHint}</p>
                   <div className="max-h-64 overflow-auto">
                     {filteredEmployees.length === 0 && <p className="px-1 py-2 text-xs text-muted-foreground">{t.officeNoMatch}</p>}
                     {filteredEmployees.map((r) => (
-                      <button key={r.key} type="button" onClick={() => { openRole(r.key, 'chat'); setChatOpen(false); }} className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-start text-xs text-slate-300 hover:bg-secondary">
+                      <button key={r.key} type="button" onClick={() => { openRole(r.key, 'chat'); setChatOpen(false); }} className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-start text-xs text-fg-secondary hover:bg-secondary">
                         <span className="size-1.5 rounded-full" style={{ background: STATUS_COLOR[r.status] }} />
                         <span className="truncate">{roleName(t, lang, r)}</span>
-                        <span className="truncate text-[10px] text-slate-500">{r.departmentName}</span>
+                        <span className="truncate text-xs text-subtle">{r.departmentName}</span>
                         {unread(r) && <span className="ms-auto size-1.5 rounded-full bg-danger" title={t.officeUnread} />}
                       </button>
                     ))}
@@ -1938,26 +1890,26 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                 </div>
               )}
             </div>
-            <button type="button" onClick={() => { setOrdersOpen(true); void loadOrders(); }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary"><Clock className="size-3.5" /> {t.officeOrders}</button>
-            <button type="button" onClick={() => openHire()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary"><Briefcase className="size-3.5" /> {t.officeHire}</button>
-            <button type="button" onClick={() => setAvatarOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary"><Sparkles className="size-3.5" /> {t.officeCustomiseAvatar}</button>
-            <button type="button" onClick={toggleKill} className={cn('inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs', killSwitch ? 'border-danger/60 bg-danger/15 text-red-200' : 'border-border text-slate-300 hover:bg-secondary')}>
+            <button type="button" onClick={() => { setOrdersOpen(true); void loadOrders(); }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary"><Clock className="size-3.5" /> {t.officeOrders}</button>
+            <button type="button" onClick={() => openHire()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary"><Briefcase className="size-3.5" /> {t.officeHire}</button>
+            <button type="button" onClick={() => setAvatarOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary"><Sparkles className="size-3.5" /> {t.officeCustomiseAvatar}</button>
+            <button type="button" onClick={toggleKill} className={cn('inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs', killSwitch ? 'border-danger/60 bg-danger/15 text-red-200' : 'border-border text-fg-secondary hover:bg-secondary')}>
               <span className={cn('size-2 rounded-full', killSwitch ? 'bg-danger' : 'bg-success')} /> {t.officeKillSwitch}: {killSwitch ? t.officeKillSwitchOn : t.officeKillSwitchOff}
             </button>
             <div className="ms-auto flex flex-wrap items-center gap-1">
-              <button type="button" onClick={() => setCameraMode(cameraMode === 'overview' ? 'follow' : 'overview')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary" title={t.officeToggleCamera}><Camera className="size-3.5" /> {cameraMode === 'overview' ? t.officeViewOverview : t.officeViewFollow}</button>
-              <button type="button" onClick={toggleLite} aria-pressed={lite} className={cn('inline-flex h-8 items-center rounded-md border px-2 text-xs', lite ? 'border-primary bg-primary/15 text-white' : 'border-border text-slate-300 hover:bg-secondary')}>{t.officeLite}</button>
-              <button type="button" onClick={() => setHelpOpen(true)} className="inline-flex h-8 items-center rounded-md border border-border px-2 text-xs text-slate-300 hover:bg-secondary">{t.officeHelpShow}</button>
+              <button type="button" onClick={() => setCameraMode(cameraMode === 'overview' ? 'follow' : 'overview')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary" title={t.officeToggleCamera}><Camera className="size-3.5" /> {cameraMode === 'overview' ? t.officeViewOverview : t.officeViewFollow}</button>
+              <button type="button" onClick={toggleLite} aria-pressed={lite} className={cn('inline-flex h-8 items-center rounded-md border px-2 text-xs', lite ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-fg-secondary hover:bg-secondary')}>{t.officeLite}</button>
+              <button type="button" onClick={() => setHelpOpen(true)} className="inline-flex h-8 items-center rounded-md border border-border px-2 text-xs text-fg-secondary hover:bg-secondary">{t.officeHelpShow}</button>
               <div className="inline-flex overflow-hidden rounded-md border border-border" role="group" aria-label={t.officeFloor}>
-                <button type="button" onClick={() => selectView('2d')} aria-pressed={view === '2d'} className={cn('h-8 px-2.5 text-xs font-medium', view === '2d' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-secondary')}>{t.officeView2d}</button>
-                <button type="button" onClick={() => selectView('3d')} aria-pressed={view === '3d'} className={cn('h-8 px-2.5 text-xs font-medium', view === '3d' ? 'bg-primary text-white' : 'text-slate-300 hover:bg-secondary')}>{t.officeView3d}</button>
+                <button type="button" onClick={() => selectView('2d')} aria-pressed={view === '2d'} className={cn('h-8 px-2.5 text-xs font-medium', view === '2d' ? 'bg-primary text-primary-foreground' : 'text-fg-secondary hover:bg-secondary')}>{t.officeView2d}</button>
+                <button type="button" onClick={() => selectView('3d')} aria-pressed={view === '3d'} className={cn('h-8 px-2.5 text-xs font-medium', view === '3d' ? 'bg-primary text-primary-foreground' : 'text-fg-secondary hover:bg-secondary')}>{t.officeView3d}</button>
               </div>
             </div>
           </div>
           {view === '3d' && webgl === false && (
             <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-amber-100"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> {t.officeWebglFallback}</div>
           )}
-          {reducedMotion && <p className="text-[11px] text-warning">{t.officeReducedMotion}</p>}
+          {reducedMotion && <p className="text-xs text-warning">{t.officeReducedMotion}</p>}
           <div className="grid gap-3 xl:grid-cols-[1fr_260px]">
             <div className="relative h-[640px] overflow-hidden rounded-xl border border-border">
               {sceneMounted && webgl ? (
@@ -1977,7 +1929,7 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                     active={view === '3d'}
                     onSelectEmployee={openRole}
                     onMeeting={() => setMeetingOpen(true)}
-                    onWaiting={() => setTab('waiting')}
+                    onWaiting={() => router.push('/owner/decisions')}
                     onCoffee={() => setNotice(t.officeCoffeeDrink as string)}
                     onCameraMode={setCameraMode}
                     onPositions={setPositions}
@@ -1990,15 +1942,15 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
               ) : null}
               {view === '2d' || webgl === false ? (
                 <div className="absolute inset-0">
-                  <Floor2D floor={floor} roles={floorRoles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => setTab('waiting')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
+                  <Floor2D floor={floor} roles={floorRoles} positions={shownPositions} t={t} lang={lang} onSelect={openRole} onWaiting={() => router.push('/owner/decisions')} onMeeting={() => setMeetingOpen(true)} onCoffee={() => setNotice(t.officeCoffeeDrink as string)} onHire={openHire} />
                 </div>
               ) : null}
               {view === '3d' && webgl !== false && <MiniMap floor={floor} roles={floorRoles} positions={shownPositions} t={t} onFocus={focusAt} />}
               {helpOpen && view === '3d' && webgl !== false && (
-                <div className="absolute bottom-3 end-3 z-10 w-64 rounded-lg border border-border bg-slate-950/90 p-3 text-xs text-slate-300 shadow-xl backdrop-blur">
-                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold text-white">
+                <div className="absolute bottom-3 end-3 z-10 w-64 rounded-lg border border-border bg-sunken/90 p-3 text-xs text-fg-secondary shadow-xl backdrop-blur">
+                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold text-foreground">
                     {t.officeHelpTitle}
-                    <button type="button" onClick={dismissHelp} className="text-slate-400 hover:text-white" aria-label={t.officeHelpDismiss}><X className="size-3.5" /></button>
+                    <button type="button" onClick={dismissHelp} className="text-muted-foreground hover:text-foreground" aria-label={t.officeHelpDismiss}><X className="size-3.5" /></button>
                   </div>
                   <ul className="space-y-1">
                     <li>{t.officeHelpMove}</li>
@@ -2006,12 +1958,12 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                     <li>{t.officeHelpCamera}</li>
                     <li>{t.officeHelpInteract}</li>
                   </ul>
-                  <button type="button" onClick={dismissHelp} className="mt-2 rounded border border-border px-2 py-1 text-[11px] hover:bg-secondary">{t.officeHelpDismiss}</button>
+                  <button type="button" onClick={dismissHelp} className="mt-2 rounded border border-border px-2 py-1 text-xs hover:bg-secondary">{t.officeHelpDismiss}</button>
                 </div>
               )}
               {view === '3d' && webgl && (
                 <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2">
-                  <button type="button" onClick={() => sceneApi.current?.interact()} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-slate-950/85 px-3 text-xs text-slate-200 shadow-lg backdrop-blur hover:bg-slate-900">
+                  <button type="button" onClick={() => sceneApi.current?.interact()} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-sunken/85 px-3 text-xs text-foreground shadow-lg backdrop-blur hover:bg-card">
                     <Users className="size-3.5" /> {t.officeInteract}
                   </button>
                 </div>
@@ -2022,11 +1974,11 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                 <div key={d.key} className="rounded-lg border border-border bg-card p-2">
                   <div className="mb-1 flex items-center gap-1.5">
                     <span className="size-2 rounded-full" style={{ background: departmentColor(d.key) }} />
-                    <span className="text-xs font-semibold text-slate-200">{deptName(lang, d)}</span>
-                    <button type="button" onClick={() => openHire(d.key)} className="ms-auto text-[10px] text-primary hover:underline">{t.officeHire}</button>
+                    <span className="text-xs font-semibold text-foreground">{deptName(lang, d)}</span>
+                    <button type="button" onClick={() => openHire(d.key)} className="ms-auto text-xs text-primary-text hover:underline">{t.officeHire}</button>
                   </div>
                   {d.roles.map((r) => (
-                    <button key={r.key} type="button" onClick={() => openRole(r.key)} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-start text-[11px] text-slate-300 hover:bg-secondary">
+                    <button key={r.key} type="button" onClick={() => openRole(r.key)} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-start text-xs text-fg-secondary hover:bg-secondary">
                       <span className="size-1.5 rounded-full" style={{ background: STATUS_COLOR[r.status] }} />
                       <span className="truncate">{roleName(t, lang, r)}</span>
                       {r.kind === 'human' ? (
@@ -2039,17 +1991,17 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
                       <span className="ms-auto text-[9px] text-muted-foreground">{r.open ? r.open : ''}</span>
                     </button>
                   ))}
-                  {d.roles.length === 0 && <p className="px-1 text-[10px] text-muted-foreground">{t.officeNoRoles}</p>}
+                  {d.roles.length === 0 && <p className="px-1 text-xs text-muted-foreground">{t.officeNoRoles}</p>}
                 </div>
               ))}
               {formerRoles.length > 0 && (
                 <div className="rounded-lg border border-dashed border-border p-2">
-                  <div className="mb-1 text-xs font-semibold text-slate-300">{t.officeEnableEmployee}</div>
+                  <div className="mb-1 text-xs font-semibold text-fg-secondary">{t.officeEnableEmployee}</div>
                   {formerRoles.map((r) => (
-                    <button key={r.key} type="button" onClick={async () => { await api(`roles/${r.id}`, { method: 'PATCH', json: { enabled: true } }); await refresh(); }} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-start text-[11px] text-slate-400 hover:bg-secondary">
+                    <button key={r.key} type="button" onClick={async () => { await api(`roles/${r.id}`, { method: 'PATCH', json: { enabled: true } }); await refresh(); }} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-start text-xs text-muted-foreground hover:bg-secondary">
                       <span className="size-1.5 rounded-full bg-slate-500" />
                       <span className="truncate">{roleName(t, lang, r)}</span>
-                      <span className="ms-auto text-[9px] text-primary">{t.officeEnableEmployee}</span>
+                      <span className="ms-auto text-[9px] text-primary-text">{t.officeEnableEmployee}</span>
                     </button>
                   ))}
                 </div>
@@ -2059,11 +2011,9 @@ export function OfficeClient({ t, lang, initial, twoDThreshold = 30 }: { t: Dict
         </div>
       )}
 
-      {tab === 'org' && <OrgTree roles={roles} t={t} lang={lang} onSelect={(k) => openRole(k)} />}
       {tab === 'rules' && <RulesTab roles={roles} t={t} lang={lang} onSaved={refresh} />}
       {tab === 'library' && <LibraryTab roles={roles} t={t} lang={lang} />}
       {tab === 'team' && <TeamChatTab t={t} />}
-      {tab === 'waiting' && <WaitingTab decisions={decisions} t={t} />}
 
       {selected && <RolePanel key={`${selected}-${panelTab}`} roleKey={selected} initialTab={panelTab} t={t} lang={lang} roles={roles} departments={departments} onClose={() => setSelected(null)} onChanged={() => void refresh()} onRead={markRead} onDelegated={(key) => setDelegateSignal({ key, nonce: Date.now() })} />}
       {meetingOpen && <MeetingPanel t={t} lang={lang} roles={roles} departments={departments} onClose={() => setMeetingOpen(false)} onChanged={() => void refresh()} onMeetingActive={(key, active) => setMeeting(active ? { departmentKey: key } : null)} />}

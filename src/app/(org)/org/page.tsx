@@ -3,7 +3,9 @@ import { RoleCatalog } from '@/components/dc/role-catalog';
 import { ClaudeReadiness } from '@/components/dc/tools-ui';
 import { PageHeader } from '@/components/dc/ui';
 import { ensureDb } from '@/server/db';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('org');
 
 export const dynamic = 'force-dynamic';
 
@@ -16,8 +18,8 @@ export default async function OrgPage() {
       <ClaudeReadiness />
       <OrgChart lang={lang} />
       <RoleCatalog />
-      <div className="rounded-xl border border-border bg-card p-4 text-sm text-slate-300">
-        <div className="mb-1 font-semibold text-white">{lang === 'ar' ? 'كيف يعمل' : 'How work flows'}</div>
+      <div className="rounded-xl border border-border bg-card p-4 text-sm text-fg-secondary">
+        <div className="mb-1 font-semibold text-foreground">{lang === 'ar' ? 'كيف يعمل' : 'How work flows'}</div>
         <ol className="list-decimal space-y-1 ps-5">
           <li>You give an order → the CEO writes a plan → <b>you approve</b> it in the Decision Inbox.</li>
           <li>Workers execute in isolated Git worktrees (never on your branches) using their assigned executor.</li>

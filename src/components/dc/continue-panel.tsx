@@ -104,20 +104,20 @@ export function ContinuePanel({ projectId, sessionId, compact = false, initialAg
     }
   };
 
-  const btn = 'inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-slate-200 hover:bg-secondary disabled:opacity-50';
+  const btn = 'inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-foreground hover:bg-secondary disabled:opacity-50';
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-1.5">
         {AGENTS.map((a) => (
-          <button key={a.id} onClick={() => setAgent(a.id)} className={cn('rounded-lg border px-3 py-1.5 text-sm transition-colors', agent === a.id ? 'border-primary bg-primary/20 text-white' : 'border-border text-slate-300 hover:bg-secondary')}>
+          <button key={a.id} onClick={() => setAgent(a.id)} className={cn('rounded-lg border px-3 py-1.5 text-sm transition-colors', agent === a.id ? 'border-primary bg-primary/20 text-foreground' : 'border-border text-fg-secondary hover:bg-secondary')}>
             {a.label}
           </button>
         ))}
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => data && setReview({ mode: 'prompt', files: [{ name: `RESUME-${agent}.md`, text: data.prompt }] })} disabled={!data} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/85 disabled:opacity-50">
+        <button onClick={() => data && setReview({ mode: 'prompt', files: [{ name: `RESUME-${agent}.md`, text: data.prompt }] })} disabled={!data} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
           <Copy className="size-4" /> {t.continueReviewCopy}
         </button>
         <button onClick={reviewPackage} disabled={!!busy || (!projectId && !sessionId)} className={btn}>
@@ -141,7 +141,7 @@ export function ContinuePanel({ projectId, sessionId, compact = false, initialAg
               <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <Sparkles className="size-3.5 text-cyan" /> {t.continueNextSteps}
               </div>
-              <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-300">
+              <ol className="list-decimal space-y-1 ps-5 text-sm text-fg-secondary">
                 {data.context.nextSteps.slice(0, 6).map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -149,8 +149,8 @@ export function ContinuePanel({ projectId, sessionId, compact = false, initialAg
             </div>
           )}
           <details className="rounded-lg border border-border bg-background/50" open={!compact}>
-            <summary className="cursor-pointer px-3 py-2 text-sm text-slate-300">{t.continuePreview.replace('{n}', data.prompt.length.toLocaleString())}</summary>
-            <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap border-t border-border p-3 font-mono text-xs leading-relaxed text-slate-300" dir="ltr">{data.prompt}</pre>
+            <summary className="cursor-pointer px-3 py-2 text-sm text-fg-secondary">{t.continuePreview.replace('{n}', data.prompt.length.toLocaleString())}</summary>
+            <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap border-t border-border p-3 font-mono text-xs leading-relaxed text-fg-secondary" dir="ltr">{data.prompt}</pre>
           </details>
         </>
       )}
@@ -172,7 +172,7 @@ export function ContinuePanel({ projectId, sessionId, compact = false, initialAg
                 <button onClick={() => buildPackage(r, true)} title="Writes only into <repo>/.devcontinuity/. Never overwrites files." className="inline-flex h-9 items-center gap-2 rounded-lg border border-cyan/40 px-3 text-sm text-cyan hover:bg-cyan/10">
                   <FolderInput className="size-4" /> {t.reviewDropIn}
                 </button>
-                <button onClick={() => buildPackage(r, false)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/85">
+                <button onClick={() => buildPackage(r, false)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
                   <FileArchive className="size-4" /> {t.reviewBuildZip}
                 </button>
               </>

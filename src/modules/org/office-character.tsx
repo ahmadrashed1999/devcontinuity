@@ -341,12 +341,12 @@ export function Character({ look, pose, live, moving = false, typing = false, la
       )}
       {showLabel && label && (
         <Html position={[0, 2.2, 0]} center distanceFactor={14} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="whitespace-nowrap rounded-md border border-slate-600/70 bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-100 shadow-lg">{label}</div>
+          <div className="whitespace-nowrap rounded-md border border-slate-600/70 bg-sunken/90 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-lg">{label}</div>
         </Html>
       )}
       {bubble && (showLabel || bubble === '!') && (
         <Html position={[0, 2.42, 0]} center distanceFactor={14} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className={bubble === '!' ? 'flex size-6 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-slate-900 shadow-lg' : 'max-w-[150px] truncate rounded-lg border border-cyan-500/50 bg-slate-950/90 px-2 py-0.5 text-[9px] text-cyan-100 shadow-lg'}>{bubble}</div>
+          <div className={bubble === '!' ? 'flex size-6 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-slate-900 shadow-lg' : 'max-w-[150px] truncate rounded-lg border border-cyan-500/50 bg-sunken/90 px-2 py-0.5 text-[9px] text-cyan-100 shadow-lg'}>{bubble}</div>
         </Html>
       )}
     </group>

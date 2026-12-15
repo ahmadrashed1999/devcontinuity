@@ -152,8 +152,8 @@ export function PeopleSettings() {
                     <div className="font-mono text-xs text-muted-foreground" dir="ltr">{u.email}</div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {u.isAdmin && <span className="rounded-md border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium">{t.peopleAdmin}</span>}
-                    <span className={u.status === 'active' ? 'rounded-md border border-border bg-secondary px-1.5 py-0.5 text-[11px]' : 'rounded-md border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[11px]'}>
+                    {u.isAdmin && <span className="rounded-md border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-xs font-medium">{t.peopleAdmin}</span>}
+                    <span className={u.status === 'active' ? 'rounded-md border border-border bg-secondary px-1.5 py-0.5 text-xs' : 'rounded-md border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-xs'}>
                       {u.status === 'active' ? t.peopleActive : t.peopleDisabled}
                     </span>
                     <Button

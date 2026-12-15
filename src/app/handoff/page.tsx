@@ -5,7 +5,9 @@ import { ContinuePanel } from '@/components/dc/continue-panel';
 import { Empty, PageHeader, Panel } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { AGENT_COLORS, fmtDate, agentName } from '@/lib/format';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('handoff');
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +38,7 @@ export default async function HandoffPage({ searchParams }: PageProps<'/handoff'
               [t.handoffStep1Title, t.handoffStep1],
               [t.handoffStep2Title, t.handoffStep2],
               [t.handoffStep3Title, t.handoffStep3],
-            ].map(([h, b]) => <div key={h} className="rounded-xl border border-border bg-card p-4"><div className="font-semibold text-white">{h}</div><p className="mt-1 text-sm text-muted-foreground">{b}</p></div>)}
+            ].map(([h, b]) => <div key={h} className="rounded-xl border border-border bg-card p-4"><div className="font-semibold text-foreground">{h}</div><p className="mt-1 text-sm text-muted-foreground">{b}</p></div>)}
           </div>
         </>
       )}
@@ -46,10 +48,10 @@ export default async function HandoffPage({ searchParams }: PageProps<'/handoff'
             {history.map((h) => (
               <tr key={h.id} className="border-t border-border first:border-0">
                 <td className="p-2 text-xs text-muted-foreground">{fmtDate(h.createdAt)}</td>
-                <td className="p-2"><Link href={`/projects/${h.projectId}`} className="text-slate-200 hover:text-primary">{h.project.name}</Link></td>
+                <td className="p-2"><Link href={`/projects/${h.projectId}`} className="text-foreground hover:text-primary-text">{h.project.name}</Link></td>
                 <td className={`p-2 text-xs ${AGENT_COLORS[h.targetAgent] ?? ''}`}>{h.targetAgent}</td>
-                <td className="p-2 font-mono text-[11px] text-slate-500">{h.dirPath}</td>
-                <td className="p-2 text-end">{h.zipPath && <a href={`/api/handoffs/${h.id}/download`} className="text-xs text-primary">ZIP</a>}</td>
+                <td className="p-2 font-mono text-xs text-subtle">{h.dirPath}</td>
+                <td className="p-2 text-end">{h.zipPath && <a href={`/api/handoffs/${h.id}/download`} className="text-xs text-primary-text">ZIP</a>}</td>
               </tr>
             ))}
             {history.length === 0 && <tr><td className="p-4 text-sm text-muted-foreground">{t.handoffNone}</td></tr>}

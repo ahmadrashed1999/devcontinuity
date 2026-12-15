@@ -142,7 +142,7 @@ export function CompanyPolicies({ aiOrg }: { aiOrg: boolean }) {
                   onChange={(e) => setAllowed((cur) => (e.target.checked ? [...new Set([...cur, ex.id])] : cur.filter((x) => x !== ex.id)))}
                 />
                 <span className="min-w-0 truncate">{ex.id === 'api' ? t.policiesAgentApi : ex.label}</span>
-                <span className="ms-auto font-mono text-[10px] text-muted-foreground" dir="ltr">{ex.id}</span>
+                <span className="ms-auto font-mono text-xs text-muted-foreground" dir="ltr">{ex.id}</span>
               </label>
             ))}
           </div>
@@ -184,7 +184,7 @@ export function CompanyPolicies({ aiOrg }: { aiOrg: boolean }) {
                     <tr key={d.key} className="border-b border-border/60 last:border-0">
                       <td className="py-2 pe-3">
                         <div className="font-medium text-foreground">{deptName(d)}</div>
-                        <div className="font-mono text-[10px] text-muted-foreground" dir="ltr">{d.key}</div>
+                        <div className="font-mono text-xs text-muted-foreground" dir="ltr">{d.key}</div>
                       </td>
                       <td className="py-2 pe-3">
                         <input
