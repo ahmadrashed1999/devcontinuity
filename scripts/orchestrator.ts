@@ -10,7 +10,7 @@
 import './_env';
 import fs from 'node:fs';
 import path from 'node:path';
-import { dataPath, ensureDir } from '../src/server/config';
+import { dataPath, ensureDir, serverMode } from '../src/server/config';
 import { disconnectDb, ensureDb, prisma, setSetting } from '../src/server/db';
 import { aiOrgEnabled } from '../src/server/features';
 import { abortAll, activeCount, tick } from '../src/modules/org/server/engine';
@@ -36,9 +36,13 @@ async function main() {
     const seeded = await seedOrg();
     log(`orchestrator started (pid ${process.pid}); AI organization on: ${seeded.departments} department(s), ${seeded.roles} role(s)`);
   } else log(`orchestrator started (pid ${process.pid}); AI organization off (Settings → Features)`);
-  // Work that was mid-flight when the service stopped goes back to the queue.
-  await prisma().workItem.updateMany({ where: { status: { in: ['running', 'head_review', 'qa', 'security_review', 'changes_requested'] } }, data: { status: 'queued' } });
-  await prisma().run.updateMany({ where: { status: 'running' }, data: { status: 'cancelled', error: 'Orchestrator restarted.', finishedAt: new Date() } });
+  // Work that was mid-flight when the service stopped goes back to the queue. In server mode other
+  // workers may be running: there, each tick requeues only work whose worker's lease expired.
+  if (!serverMode()) {
+    await prisma().workItem.updateMany({ where: { status: { in: ['running', 'head_review', 'qa', 'security_review', 'changes_requested'] } }, data: { status: 'queued', claimedBy: null, claimedUntil: null } });
+    await prisma().order.updateMany({ where: { status: 'planning' }, data: { claimedBy: null, claimedUntil: null } });
+    await prisma().run.updateMany({ where: { status: 'running' }, data: { status: 'cancelled', error: 'Orchestrator restarted.', finishedAt: new Date() } });
+  }
 
   const sync = new AutoSync();
   sync.log = log;

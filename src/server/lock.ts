@@ -1,14 +1,17 @@
 import crypto from 'node:crypto';
+import { serverMode } from './config';
 import { prisma } from './db';
 
 const owner = `${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 
-/** Cross-process lease lock stored in SQLite (web server and orchestrator share the database). */
+/** Cross-process lease lock stored in the database (web servers and workers share it). */
 export async function withLock<T>(name: string, ttlMs: number, fn: () => Promise<T>): Promise<T | { locked: true; holder: string }> {
   const key = `lock:${name}`;
   const db = prisma();
   const now = Date.now();
   const acquired = await db.$transaction(async (tx) => {
+    // SQLite serializes writers; Postgres needs a transaction lock so two workers cannot both take the lease.
+    if (serverMode()) await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', key);
     const row = await tx.setting.findUnique({ where: { key } });
     if (row) {
       const v = JSON.parse(row.value) as { owner: string; until: number };

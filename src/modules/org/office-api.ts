@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { chat, type CallContext } from '@/server/ai/gateway';
 import { audit } from '@/server/audit';
-import { dataPath, ensureDir } from '@/server/config';
 import { getSetting, prisma } from '@/server/db';
-import { PathError, isInside, safeFileName } from '@/server/security/paths';
+import { PathError, safeFileName } from '@/server/security/paths';
+import { listFiles, readText, removeFile, writeText } from '@/server/storage';
 import { createOrder } from './server/engine';
 
 /**
@@ -56,22 +55,14 @@ export function validateOfficeFileName(raw: unknown): string {
   return name;
 }
 
-export function officeDir(roleKey: string): string {
+/** Storage folder key of an employee's files (data/office/<role> locally, or the S3 bucket in server mode). */
+function officeFolder(roleKey: string): string {
   need(/^[a-z0-9_]{2,40}$/.test(roleKey), 'Invalid employee.');
-  return ensureDir(dataPath('office', roleKey));
-}
-
-/** The employee folder without creating it (snapshot polling must not touch the disk). */
-function officeDirPath(roleKey: string): string {
-  need(/^[a-z0-9_]{2,40}$/.test(roleKey), 'Invalid employee.');
-  return dataPath('office', roleKey);
+  return `office/${roleKey}`;
 }
 
 function roleFile(roleKey: string, name: string): string {
-  const dir = officeDir(roleKey);
-  const file = path.join(dir, validateOfficeFileName(name));
-  if (!isInside(file, dir)) throw new PathError('Invalid file path.');
-  return file;
+  return `${officeFolder(roleKey)}/${validateOfficeFileName(name)}`;
 }
 
 export interface OfficeFile {
@@ -126,48 +117,30 @@ export interface OfficeFileInfo {
   modified: string;
 }
 
-export function listOfficeFiles(roleKey: string): OfficeFileInfo[] {
-  const dir = officeDirPath(roleKey);
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile() && (OFFICE_EXTS as readonly string[]).includes(path.extname(e.name).toLowerCase()) && !e.name.startsWith('.'))
-    .map((e) => {
-      const st = fs.statSync(path.join(dir, e.name));
-      return { name: e.name, bytes: st.size, modified: st.mtime.toISOString() };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+export async function listOfficeFiles(roleKey: string): Promise<OfficeFileInfo[]> {
+  return (await listFiles(officeFolder(roleKey))).filter((f) => (OFFICE_EXTS as readonly string[]).includes(path.extname(f.name).toLowerCase()) && !f.name.startsWith('.'));
 }
 
-export function readOfficeFile(roleKey: string, name: string, max = 20_000): { name: string; content: string; bytes: number; truncated: boolean } {
-  const file = roleFile(roleKey, name);
-  if (!fs.existsSync(file)) throw new PathError('File not found.');
-  const raw = fs.readFileSync(file, 'utf8');
+export async function readOfficeFile(roleKey: string, name: string, max = 20_000): Promise<{ name: string; content: string; bytes: number; truncated: boolean }> {
+  const raw = await readText(roleFile(roleKey, name));
+  if (raw === null) throw new PathError('File not found.');
   return { name, content: raw.slice(0, max), bytes: Buffer.byteLength(raw), truncated: raw.length > max };
 }
 
-export function saveOfficeFile(roleKey: string, name: string, content: string): { name: string; bytes: number } {
-  const file = roleFile(roleKey, name);
+export async function saveOfficeFile(roleKey: string, name: string, content: string): Promise<{ name: string; bytes: number }> {
+  const key = roleFile(roleKey, name);
   const bytes = Buffer.byteLength(content, 'utf8');
   if (bytes > OFFICE_MAX_FILE_BYTES) throw new PathError('Files are limited to 1 MB.');
-  fs.writeFileSync(file, content, 'utf8');
+  await writeText(key, content);
   return { name, bytes };
 }
 
-export function deleteOfficeFile(roleKey: string, name: string): void {
-  const file = roleFile(roleKey, name);
-  if (!fs.existsSync(file)) throw new PathError('File not found.');
-  fs.unlinkSync(file);
+export async function deleteOfficeFile(roleKey: string, name: string): Promise<void> {
+  if (!(await removeFile(roleFile(roleKey, name)))) throw new PathError('File not found.');
 }
 
-function filesForContext(roleKey: string): OfficeFile[] {
-  return listOfficeFiles(roleKey).map((f) => {
-    try {
-      return { name: f.name, content: fs.readFileSync(path.join(officeDir(roleKey), f.name), 'utf8') };
-    } catch {
-      return { name: f.name, content: '' };
-    }
-  });
+async function filesForContext(roleKey: string): Promise<OfficeFile[]> {
+  return Promise.all((await listOfficeFiles(roleKey)).map(async (f) => ({ name: f.name, content: (await readText(roleFile(roleKey, f.name)).catch(() => null)) ?? '' })));
 }
 
 async function threadFor(roleKey: string, title: string) {
@@ -316,6 +289,8 @@ export async function officeSnapshot(): Promise<OfficeSnapshot> {
     }
   }
 
+  const fileCounts = new Map(await Promise.all(keys.map(async (k) => [k, (await listOfficeFiles(k)).length] as const)));
+
   const toRole = (r: (typeof depts)[number]['roles'][number], dept: (typeof depts)[number]): OfficeSnapshotRole => ({
     id: r.id,
     key: r.key,
@@ -334,7 +309,7 @@ export async function officeSnapshot(): Promise<OfficeSnapshot> {
     status: status[r.key]?.status ?? ('idle' as const),
     open: status[r.key]?.open ?? 0,
     waiting: status[r.key]?.waiting ?? 0,
-    files: listOfficeFiles(r.key).length,
+    files: fileCounts.get(r.key) ?? 0,
     currentTask: currentTask.get(r.key) ?? null,
     lastReplyAt: lastReply.get(r.key)?.toISOString() ?? null,
   });
@@ -428,13 +403,9 @@ export const officeRoutes: [string, string, Handler][] = [
       db.chatThread.findFirst({ where: { roleKey: role.key }, orderBy: { createdAt: 'asc' } }),
     ]);
     const messages = thread ? await db.chatMessage.findMany({ where: { threadId: thread.id, role: { in: ['user', 'assistant'] } }, orderBy: { createdAt: 'asc' }, take: 60 }) : [];
-    const files = listOfficeFiles(role.key).map((f) => {
-      try {
-        return readOfficeFile(role.key, f.name);
-      } catch {
-        return { name: f.name, content: '', bytes: f.bytes, truncated: false };
-      }
-    });
+    const files = await Promise.all(
+      (await listOfficeFiles(role.key)).map((f) => readOfficeFile(role.key, f.name).catch(() => ({ name: f.name, content: '', bytes: f.bytes, truncated: false }))),
+    );
     return json({
       role: { id: role.id, key: role.key, title: role.title, titleAr: role.titleAr, level: role.level, instructions: role.instructions, autonomy: role.autonomy, executor: role.executor, modelRoute: role.modelRoute, reportsToKey: role.reportsToKey, enabled: role.enabled, departmentKey: role.department.key, departmentName: role.department.name },
       files,
@@ -444,7 +415,7 @@ export const officeRoutes: [string, string, Handler][] = [
   }],
   ['GET', 'office/:roleKey/files', async (_req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
-    return json({ files: listOfficeFiles(role.key) });
+    return json({ files: await listOfficeFiles(role.key) });
   }],
   ['POST', 'office/:roleKey/files', async (req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
@@ -452,13 +423,13 @@ export const officeRoutes: [string, string, Handler][] = [
     const name = validateOfficeFileName(b.name);
     const content = str(b.content, OFFICE_MAX_FILE_BYTES);
     need(content !== undefined, 'File content is required.');
-    const saved = saveOfficeFile(role.key, name, content);
+    const saved = await saveOfficeFile(role.key, name, content);
     await audit('owner', 'office.file.upload', `${role.key}/${name}`, { bytes: saved.bytes });
     return json(saved, 201);
   }],
   ['DELETE', 'office/:roleKey/files/:name', async (_req, [roleKey, name]) => {
     const role = await assertEmployeeKey(roleKey);
-    deleteOfficeFile(role.key, name);
+    await deleteOfficeFile(role.key, name);
     await audit('owner', 'office.file.delete', `${role.key}/${name}`);
     return json({ ok: true });
   }],
@@ -470,7 +441,7 @@ export const officeRoutes: [string, string, Handler][] = [
     const db = prisma();
     const thread = await threadFor(role.key, `${employeeTitle(role)} — chat`);
     await db.chatMessage.create({ data: { threadId: thread.id, role: 'user', content: message } });
-    const ctx = buildRoleContext(filesForContext(role.key));
+    const ctx = buildRoleContext(await filesForContext(role.key));
     const system = employeeSystem(role, ctx.text, ctx.note);
     const prior = await history(thread.id);
     const reply = await chat({ job: 'chat', route: role.modelRoute, system, messages: [...prior.slice(0, -1), { role: 'user', content: message }], maxTokens: Math.min(MAX_REPLY_CHARS, 3000), ctx: roleContext(role) });

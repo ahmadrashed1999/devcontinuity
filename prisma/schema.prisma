@@ -251,6 +251,8 @@ model Job {
   createdAt  DateTime  @default(now())
   startedAt  DateTime?
   finishedAt DateTime?
+  /// Bumped while the job runs, so a crashed process's jobs can be told apart from live ones (server mode).
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   @@index([createdAt])
 }
@@ -433,6 +435,9 @@ model Order {
   plan        String?
   error       String?
   costUsd     Float      @default(0)
+  /// Worker that is planning this order and until when its lease holds (several workers in server mode).
+  claimedBy    String?
+  claimedUntil DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   workItems   WorkItem[]
@@ -465,6 +470,9 @@ model WorkItem {
   branch         String?
   baseRef        String?
   costUsd        Float       @default(0)
+  /// Worker that runs this item and until when its lease holds (several workers in server mode).
+  claimedBy      String?
+  claimedUntil   DateTime?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   order          Order?      @relation(fields: [orderId], references: [id], onDelete: Cascade)

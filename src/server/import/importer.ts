@@ -8,6 +8,7 @@ import { disposeOpencodeCopies } from '../adapters/opencode';
 import { disposeWorkingCopies, sqliteCompanions } from '../adapters/sqlite-util';
 import { pruneLiveDuplicates } from '../live/dedupe';
 import { AgentId, AgentInventory, DiscoveredSession, NormalizedEvent, NormalizedFileOp, SessionSink, clip } from '../adapters/types';
+import { serverMode } from '../config';
 import { ensureDb, ftsIndexSession, ftsRemoveSession, prisma } from '../db';
 import { deriveTasks, saveDerivedTasks } from '../intelligence/tasks';
 import { redactSecrets } from '../security/redact';
@@ -135,7 +136,7 @@ export async function runImport(opts: ImportOptions = {}, rep: ImportReporter = 
   await ensureDb();
   clearProjectCache();
   const db = prisma();
-  await db.$executeRawUnsafe('PRAGMA synchronous=NORMAL').catch(() => undefined);
+  if (!serverMode()) await db.$executeRawUnsafe('PRAGMA synchronous=NORMAL').catch(() => undefined);
 
   const result: ImportResult = { imported: 0, skippedUnchanged: 0, failed: 0, events: 0, tasks: 0, assetsCopied: 0, malformedLines: 0, durationMs: 0, cancelled: false, errors: [], perAgent: {} };
   rep.progress(0, 0, 'Scanning agent data directories (read-only)…');

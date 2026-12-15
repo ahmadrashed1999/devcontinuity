@@ -22,11 +22,24 @@ export function ensureDir(dir: string): string {
   return dir;
 }
 
+/**
+ * Personal mode (default): SQLite in the data folder, localhost only.
+ * Server mode (DEVCONTINUITY_MODE=server): Postgres from DATABASE_URL, a public host name, S3 storage.
+ */
+export function serverMode(): boolean {
+  return process.env.DEVCONTINUITY_MODE?.trim() === 'server';
+}
+
 export function dbPath(): string {
   return path.join(dataDir(), 'devcontinuity.db');
 }
 
 export function dbUrl(): string {
+  if (serverMode()) {
+    const url = process.env.DATABASE_URL?.trim();
+    if (!url || !/^postgres(ql)?:\/\//.test(url)) throw new Error('Server mode needs DATABASE_URL set to a postgresql:// connection string.');
+    return url;
+  }
   return `file:${dbPath().replace(/\\/g, '/')}?connection_limit=1&socket_timeout=60`;
 }
 

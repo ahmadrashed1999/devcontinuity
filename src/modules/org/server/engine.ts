@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { clip } from '@/server/adapters/types';
 import { CallContext, complete, structured } from '@/server/ai/gateway';
 import { audit, isKillSwitchOn, notify } from '@/server/audit';
+import { serverMode } from '@/server/config';
 import { getSetting, parseJson, prisma } from '@/server/db';
 import { commitSandbox, currentHead, diffAgainst, addWorktree, mergeApproved, pushApproved, removeSandboxWorktree, sandboxPath } from '@/server/git/write';
 import { createPullRequest, parseRepo } from '@/server/github';
@@ -38,6 +39,55 @@ const TERMINAL = ['done', 'rejected', 'failed', 'cancelled'];
 const SENSITIVE = /(auth|login|password|token|secret|payment|stripe|checkout|crypto|\.env|composer\.json|package\.json|pubspec\.yaml|migration|permission|AndroidManifest|Info\.plist|middleware|policy|guard|upload)/i;
 const controllers = new Map<string, AbortController>();
 const active = new Set<string>();
+
+// ---------------- Worker claims ----------------
+// Several workers can share one database (server mode). An order being planned and a work item being
+// processed are leased to one worker: the claim is a compare-and-set update, so a row only one worker
+// can win (Postgres re-checks the WHERE after the row lock), and a lease that is not renewed expires.
+export const WORKER_ID = `${os.hostname()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+export const LEASE_MS = 2 * 60_000;
+const WORKING_STATES = ['running', 'head_review', 'qa', 'security_review', 'changes_requested'];
+
+const free = (now: Date) => ({ OR: [{ claimedUntil: null }, { claimedUntil: { lt: now } }] });
+
+/** Claims one work item that is still queued; false when another worker got it first. */
+export async function claimWorkItem(id: string, worker = WORKER_ID): Promise<boolean> {
+  const now = new Date();
+  const r = await prisma().workItem.updateMany({ where: { id, status: 'queued', ...free(now) }, data: { claimedBy: worker, claimedUntil: new Date(now.getTime() + LEASE_MS) } });
+  return r.count === 1;
+}
+
+export async function claimOrder(id: string, worker = WORKER_ID): Promise<boolean> {
+  const now = new Date();
+  const r = await prisma().order.updateMany({ where: { id, status: 'planning', ...free(now) }, data: { claimedBy: worker, claimedUntil: new Date(now.getTime() + LEASE_MS) } });
+  return r.count === 1;
+}
+
+async function renewLeases(worker = WORKER_ID) {
+  const ids = [...active].map((k) => k.replace(/^plan:/, ''));
+  if (!ids.length) return;
+  const data = { claimedUntil: new Date(Date.now() + LEASE_MS) };
+  await prisma().workItem.updateMany({ where: { id: { in: ids }, claimedBy: worker }, data });
+  await prisma().order.updateMany({ where: { id: { in: ids }, claimedBy: worker }, data });
+}
+
+/** Server mode: work whose worker stopped renewing its lease goes back to the queue. Returns how many items. */
+export async function recoverExpiredClaims(now = new Date()): Promise<number> {
+  const db = prisma();
+  const stale = await db.workItem.findMany({ where: { status: { in: WORKING_STATES }, claimedUntil: { lt: now } }, select: { id: true } });
+  if (stale.length) {
+    const ids = stale.map((s) => s.id);
+    await db.run.updateMany({ where: { workItemId: { in: ids }, status: 'running' }, data: { status: 'cancelled', error: 'The worker running this stopped.', finishedAt: now } });
+    await db.workItem.updateMany({ where: { id: { in: ids }, status: { in: WORKING_STATES }, claimedUntil: { lt: now } }, data: { status: 'queued', claimedBy: null, claimedUntil: null } });
+  }
+  return stale.length;
+}
+
+function release(kind: 'workItem' | 'order', id: string) {
+  const where = { id, claimedBy: WORKER_ID };
+  const data = { claimedBy: null, claimedUntil: null };
+  return (kind === 'order' ? prisma().order.updateMany({ where, data }) : prisma().workItem.updateMany({ where, data })).catch(() => undefined);
+}
 
 export function abortAll() {
   for (const c of controllers.values()) c.abort();
@@ -481,15 +531,23 @@ export async function tick(log: (m: string) => void = () => {}) {
     return;
   }
   const db = prisma();
-  const planning = await db.order.findFirst({ where: { status: 'planning' }, orderBy: { createdAt: 'asc' } });
-  if (planning && !active.has(`plan:${planning.id}`)) {
+  await renewLeases();
+  if (serverMode()) {
+    const n = await recoverExpiredClaims();
+    if (n) log(`requeued ${n} task(s) whose worker stopped`);
+  }
+  const planning = await db.order.findFirst({ where: { status: 'planning', ...free(new Date()) }, orderBy: { createdAt: 'asc' } });
+  if (planning && !active.has(`plan:${planning.id}`) && (await claimOrder(planning.id))) {
     active.add(`plan:${planning.id}`);
-    void planOrder(planning.id).finally(() => active.delete(`plan:${planning.id}`));
+    void planOrder(planning.id).finally(() => {
+      active.delete(`plan:${planning.id}`);
+      void release('order', planning.id);
+    });
   }
   const maxConcurrent = await getSetting<number>('orgMaxConcurrent', 2);
   const running = [...active].filter((k) => !k.startsWith('plan:')).length;
   if (running >= maxConcurrent) return;
-  const queued = await db.workItem.findMany({ where: { status: 'queued', kind: 'task' }, orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }], take: 20 });
+  const queued = await db.workItem.findMany({ where: { status: 'queued', kind: 'task', ...free(new Date()) }, orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }], take: 20 });
   for (const q of queued) {
     if ([...active].filter((k) => !k.startsWith('plan:')).length >= maxConcurrent) break;
     if (active.has(q.id)) continue;
@@ -502,9 +560,13 @@ export async function tick(log: (m: string) => void = () => {}) {
       }
       if (!states.every((s) => s.status === 'done')) continue;
     }
+    if (!(await claimWorkItem(q.id))) continue;
     active.add(q.id);
     log(`starting task ${q.title}`);
-    void processItem(q.id).finally(() => active.delete(q.id));
+    void processItem(q.id).finally(() => {
+      active.delete(q.id);
+      void release('workItem', q.id);
+    });
   }
 }
 
