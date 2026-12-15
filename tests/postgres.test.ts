@@ -169,4 +169,62 @@ describe.skipIf(!adminUrl)('server mode on Postgres', () => {
     const issued = await issueRunToken(run.id);
     expect((await resolveRunToken(issued.token))?.runId).toBe(run.id);
   });
+
+  it('waits for human seats, builds the inbox and delivers outbound notifications on Postgres', async () => {
+    const { inviteUser } = await import('@/server/auth/people');
+    const { prisma } = await import('@/server/db');
+    const { getInbox, getInboxCounts } = await import('@/server/inbox');
+    const { recordMentions } = await import('@/server/mentions');
+    const { submitHumanTask } = await import('@/modules/org/server/engine');
+    const { notify } = await import('@/server/audit');
+    const { setCompanyNotify, processOutboundNotifications } = await import('@/server/notify/outbound');
+    const tag = `pg-p5-${Date.now().toString(36)}`;
+    const dept = await prisma().department.create({ data: { key: `${tag}-dept`, name: 'Together', nameAr: 'معًا' } });
+    const human = await inviteUser({ email: `${tag}-human@example.com`, name: 'PG Human', memberships: [{ departmentId: dept.id, level: 'manager' }] });
+    const author = await inviteUser({ email: `${tag}-author@example.com`, name: 'PG Author', memberships: [{ departmentId: dept.id, level: 'member' }] });
+    const role = await prisma().role.create({ data: { key: `${tag}_role`, departmentId: dept.id, title: 'PG Writer', titleAr: 'كاتب', level: 'worker', kind: 'human', userId: human.id, instructions: 'Write.' } });
+    const item = await prisma().workItem.create({
+      data: {
+        title: 'Postgres human brief',
+        kind: 'task',
+        type: 'document',
+        status: 'waiting_human',
+        departmentId: dept.id,
+        roleKey: role.key,
+        assigneeUserId: human.id,
+        evidence: JSON.stringify({ humanStage: 'work' }),
+      },
+    });
+    await recordMentions({ text: `@${human.email} please review the brief`, authorUserId: author.id });
+    const actor = { kind: 'user' as const, isAdmin: false, label: human.email, userId: human.id, email: human.email, memberships: [{ departmentId: dept.id, level: 'manager' }] };
+    const before = await getInbox(actor);
+    expect(before.counts).toMatchObject({ tasks: 1, mentions: 1, reviews: 0 });
+    expect(before.tasks.rows.map((r) => r.id)).toContain(item.id);
+
+    const submitted = await submitHumanTask(item.id, actor, { action: 'submit', result: 'Postgres deliverable' });
+    expect(submitted.message).toBeTruthy();
+    const after = await prisma().workItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect(after.status).toBe('owner_review');
+    const decision = await prisma().decisionRequest.findFirstOrThrow({ where: { workItemId: item.id, status: 'pending' } });
+    expect(decision.assigneeUserId).toBe(human.id);
+    expect((await getInboxCounts(human.id)).decisions).toBe(1);
+    expect((await getInboxCounts(human.id)).tasks).toBe(0);
+
+    const prevKey = process.env.DEVCONTINUITY_VAULT_KEY;
+    process.env.DEVCONTINUITY_VAULT_KEY = Buffer.alloc(32, 9).toString('base64');
+    try {
+      await setCompanyNotify({ slackUrl: 'https://hooks.slack.com/services/T9/B9/PG' });
+      await notify('info', 'Postgres notification', 'Body', '/inbox');
+      const queued = await prisma().outboundNotification.findMany({ where: { channel: 'slack', recipient: 'company' }, orderBy: { createdAt: 'desc' }, take: 1 });
+      expect(queued).toHaveLength(1);
+      expect(queued[0].payload).toContain('Postgres notification');
+      const fetchImpl = (async () => new Response('ok', { status: 200 })) as typeof fetch;
+      const result = await processOutboundNotifications({ fetchImpl, now: new Date(Date.now() + 2000) });
+      expect(result.sent).toBe(1);
+      expect((await prisma().outboundNotification.findUniqueOrThrow({ where: { id: queued[0].id } })).status).toBe('sent');
+    } finally {
+      if (prevKey === undefined) delete process.env.DEVCONTINUITY_VAULT_KEY;
+      else process.env.DEVCONTINUITY_VAULT_KEY = prevKey;
+    }
+  });
 });
