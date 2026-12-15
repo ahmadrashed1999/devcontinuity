@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { clip } from '@/server/adapters/types';
 import { CallContext, complete, structured } from '@/server/ai/gateway';
 import { audit, isKillSwitchOn, notify } from '@/server/audit';
+import { resolveApprover } from '@/server/auth/approvers';
+import { currentActor, type Actor } from '@/server/auth/context';
+import { can } from '@/server/auth/permissions';
 import { serverMode } from '@/server/config';
 import { getSetting, parseJson, prisma } from '@/server/db';
 import { commitSandbox, currentHead, diffAgainst, addWorktree, mergeApproved, pushApproved, removeSandboxWorktree, sandboxPath } from '@/server/git/write';
@@ -151,7 +154,8 @@ export async function planOrder(orderId: string) {
     await db.order.update({ where: { id: orderId }, data: { plan: JSON.stringify(plan), status: 'awaiting_approval', costUsd: { increment: r.costUsd ?? 0 } } });
     let n = 0;
     const md = [`**${plan.summary}**`, '', ...plan.initiatives.flatMap((i) => [`### ${i.title}`, i.goal, ...i.tasks.map((t) => `${++n}. [${t.roleKey} · ${t.type}] ${t.title}${t.dependsOnTaskNumbers.length ? ` (after ${t.dependsOnTaskNumbers.join(', ')})` : ''}\n   - ${t.acceptance.join('\n   - ')}`), '']), plan.assumptions.length ? `**Assumptions:** ${plan.assumptions.join('; ')}` : '', plan.questionsForOwner.length ? `**Questions for you:** ${plan.questionsForOwner.join(' ')}` : ''].join('\n');
-    await db.decisionRequest.create({ data: { kind: 'plan_approval', title: `Approve plan: ${order.title}`, question: 'Do you approve this plan? Work starts only after your approval. Merges, releases and anything external will still come back to you.', context: md, options: JSON.stringify([{ id: 'approve', label: 'Approve plan' }, { id: 'revise', label: 'Revise (write what to change)' }, { id: 'reject', label: 'Reject' }]), recommendation: plan.recommendation, risk: plan.risks.join('\n'), costUsd: plan.estimatedCostUsd, orderId, fromRoleKey: 'ceo' } });
+    const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: 'ceo', departmentKey: order.departmentKey }) : null;
+    await db.decisionRequest.create({ data: { kind: 'plan_approval', title: `Approve plan: ${order.title}`, question: 'Do you approve this plan? Work starts only after your approval. Merges, releases and anything external will still come back to you.', context: md, options: JSON.stringify([{ id: 'approve', label: 'Approve plan' }, { id: 'revise', label: 'Revise (write what to change)' }, { id: 'reject', label: 'Reject' }]), recommendation: plan.recommendation, risk: plan.risks.join('\n'), costUsd: plan.estimatedCostUsd, orderId, fromRoleKey: 'ceo', assigneeUserId } });
     await notify('info', 'The CEO sent you a plan to approve', order.title, '/owner/decisions');
   } catch (e) {
     await db.run.update({ where: { id: run.id }, data: { status: 'failed', error: (e as Error).message, finishedAt: new Date() } });
@@ -373,7 +377,8 @@ async function sendToOwner(item: Item, ev: Evidence) {
     const kids = await db.workItem.findMany({ where: { parentId: parent.id } });
     if (kids.every((k) => k.status === 'owner_review' || TERMINAL.includes(k.status)) && !(await db.decisionRequest.findFirst({ where: { workItemId: parent.id, status: 'pending' } }))) {
       const opts = kids.filter((k) => k.status === 'owner_review').map((k, i) => ({ id: `pick:${k.id}`, label: `Merge ${String.fromCharCode(65 + i)} (${k.executor})` }));
-      await db.decisionRequest.create({ data: { kind: 'compare', title: `Compare results: ${parent.title}`, question: 'Two agents worked on the same task in separate worktrees. Pick the one to merge, or reject both.', context: kids.map((k, i) => `### ${String.fromCharCode(65 + i)} — ${k.executor} (${k.status})\n${parseJson<Evidence>(k.evidence, {}).diffStat ?? ''}\nReview: ${parseJson<Evidence>(k.evidence, {}).review?.summary ?? '—'}\nCost: $${k.costUsd.toFixed(2)}`).join('\n\n'), options: JSON.stringify([...opts, { id: 'reject', label: 'Reject both' }]), workItemId: parent.id, orderId: parent.orderId, fromRoleKey: 'ceo' } });
+      const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: 'ceo', departmentId: parent.departmentId }) : null;
+      await db.decisionRequest.create({ data: { kind: 'compare', title: `Compare results: ${parent.title}`, question: 'Two agents worked on the same task in separate worktrees. Pick the one to merge, or reject both.', context: kids.map((k, i) => `### ${String.fromCharCode(65 + i)} — ${k.executor} (${k.status})\n${parseJson<Evidence>(k.evidence, {}).diffStat ?? ''}\nReview: ${parseJson<Evidence>(k.evidence, {}).review?.summary ?? '—'}\nCost: $${k.costUsd.toFixed(2)}`).join('\n\n'), options: JSON.stringify([...opts, { id: 'reject', label: 'Reject both' }]), workItemId: parent.id, orderId: parent.orderId, fromRoleKey: 'ceo', assigneeUserId } });
       await notify('info', 'Side-by-side results are ready', parent.title, '/owner/reviews');
     }
     return;
@@ -386,7 +391,8 @@ async function sendToOwner(item: Item, ev: Evidence) {
   const context = [`**Worker (${ev.work?.executor}):** ${ev.work?.summary ?? ''}`, ev.diffStat ? `\`\`\`\n${ev.diffStat}\n\`\`\`` : '', ev.review ? `**Head review (${ev.review.verdict}):** ${ev.review.summary}\n${ev.review.acceptance.map((a) => `- ${a.met ? '✅' : '❌'} ${a.criterion}${a.note ? ` — ${a.note}` : ''}`).join('\n')}${ev.review.issues.length ? `\nOpen issues:\n- ${ev.review.issues.join('\n- ')}` : ''}` : '', qaLine, secLine, `Cost so far: $${fresh.costUsd.toFixed(2)}`].filter(Boolean).join('\n\n');
   const options = isCode ? [{ id: 'approve_merge', label: 'Approve & merge into current branch' }, ...(hasGithub ? [{ id: 'push_pr', label: 'Push branch & open pull request' }] : []), { id: 'keep_branch', label: 'Approve, keep as branch only' }, { id: 'request_changes', label: 'Request changes' }, { id: 'reject', label: 'Reject' }] : [{ id: 'accept', label: 'Accept (save to knowledge base)' }, { id: 'request_changes', label: 'Request changes' }, { id: 'reject', label: 'Reject' }];
   const risk = ev.security && 'risk' in ev.security && ev.security.risk !== 'none' ? `Security: ${ev.security.risk}` : ev.qa && 'passed' in ev.qa && !ev.qa.passed ? 'Tests failed' : ev.review?.verdict === 'changes' ? 'Head review still has open issues' : null;
-  await db.decisionRequest.create({ data: { kind: isCode ? 'merge' : 'artifact', title: `${isCode ? 'Review code' : 'Review deliverable'}: ${fresh.title}`, question: isCode ? `Branch ${fresh.branch} is ready.` : 'The deliverable is ready.', context, options: JSON.stringify(options), recommendation: risk ? `Review carefully: ${risk}.` : 'Reviewed by the department head; ready for your decision.', risk, costUsd: fresh.costUsd, workItemId: fresh.id, orderId: fresh.orderId, fromRoleKey: fresh.roleKey } });
+  const assigneeUserId = serverMode() ? await resolveApprover({ fromRoleKey: fresh.roleKey, departmentId: fresh.departmentId }) : null;
+  await db.decisionRequest.create({ data: { kind: isCode ? 'merge' : 'artifact', title: `${isCode ? 'Review code' : 'Review deliverable'}: ${fresh.title}`, question: isCode ? `Branch ${fresh.branch} is ready.` : 'The deliverable is ready.', context, options: JSON.stringify(options), recommendation: risk ? `Review carefully: ${risk}.` : 'Reviewed by the department head; ready for your decision.', risk, costUsd: fresh.costUsd, workItemId: fresh.id, orderId: fresh.orderId, fromRoleKey: fresh.roleKey, assigneeUserId } });
   await notify(risk ? 'warning' : 'info', 'Work is ready for your review', fresh.title, '/owner/reviews');
 }
 
@@ -441,10 +447,16 @@ async function checkOrder(orderId: string) {
 }
 
 // ---------------- Owner decisions ----------------
-export async function answerDecision(id: string, answer: string, comment?: string): Promise<{ message: string }> {
+export async function answerDecision(id: string, answer: string, comment?: string, actor?: Actor | null): Promise<{ message: string }> {
   const db = prisma();
   const d = await db.decisionRequest.findUnique({ where: { id } });
   if (!d || d.status !== 'pending') throw new Error('This decision is no longer pending.');
+  const who = actor ?? currentActor();
+  if (serverMode() && !can(who, 'people')) {
+    if (!who || who.kind !== 'user' || !d.assigneeUserId || d.assigneeUserId !== who.userId) {
+      throw Object.assign(new Error('Only the assigned approver or an admin can answer this decision.'), { status: 403 });
+    }
+  }
   const opts = parseJson<{ id: string }[]>(d.options, []);
   if (!opts.some((o) => o.id === answer)) throw new Error('Invalid answer.');
   let message = 'Recorded.';

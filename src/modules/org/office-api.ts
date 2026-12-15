@@ -6,6 +6,8 @@ import { getSetting, prisma } from '@/server/db';
 import { PathError, safeFileName } from '@/server/security/paths';
 import { listFiles, readText, removeFile, writeText } from '@/server/storage';
 import { createOrder } from './server/engine';
+import type { Route } from '@/server/api/routes';
+import { departmentFromRoleKey } from '@/server/auth/route-access';
 
 /**
  * Virtual Office API. Kept in the optional AI-organization module: its routes are spread into
@@ -15,7 +17,6 @@ import { createOrder } from './server/engine';
  * external (sending, publishing, paying, posting ads) is an owner decision, never an API action.
  */
 
-type Handler = (req: NextRequest, m: string[]) => Promise<Response>;
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 async function body(req: NextRequest): Promise<Record<string, unknown>> {
   try {
@@ -334,9 +335,9 @@ export async function officeSnapshot(): Promise<OfficeSnapshot> {
   };
 }
 
-export const officeRoutes: [string, string, Handler][] = [
+export const officeRoutes: Route[] = [
   // ---------- The floor ----------
-  ['GET', 'office', async () => json(await officeSnapshot())],
+  ['GET', 'office', async () => json(await officeSnapshot()), { action: 'read' }],
 
   // ---------- Team chat & meeting room (must come before office/:roleKey) ----------
   ['GET', 'office/team-chat', async () => {
@@ -345,7 +346,7 @@ export const officeRoutes: [string, string, Handler][] = [
     if (!thread) return json({ threadId: null, messages: [] });
     const messages = await db.chatMessage.findMany({ where: { threadId: thread.id, role: { in: ['user', 'assistant'] } }, orderBy: { createdAt: 'asc' }, take: 100 });
     return json({ threadId: thread.id, messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt })) });
-  }],
+  }, { action: 'read' }],
   ['POST', 'office/team-chat', async (req) => {
     const b = await body(req);
     const message = str(b.message, MAX_MESSAGE_CHARS)?.trim();
@@ -371,7 +372,7 @@ export const officeRoutes: [string, string, Handler][] = [
     await db.chatThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
     await audit('owner', 'office.teamchat', TEAM_KEY, { length: message.length });
     return json({ threadId: thread.id, messageId: saved.id, reply: reply.text, model: reply.model });
-  }],
+  }, { action: 'write' }],
   ['POST', 'office/meeting', async (req) => {
     const b = await body(req);
     const idea = str(b.idea, 4000)?.trim();
@@ -392,7 +393,7 @@ export const officeRoutes: [string, string, Handler][] = [
     await db.chatMessage.create({ data: { threadId: thread.id, role: 'assistant', content: `Sent to the team as order ${order.id}. The plan will wait for the owner's approval.` } });
     await startPlan(order.id, 'office.meeting');
     return json({ orderId: order.id, threadId: thread.id }, 201);
-  }],
+  }, { action: 'write' }],
 
   // ---------- One employee ----------
   ['GET', 'office/:roleKey', async (_req, [roleKey]) => {
@@ -412,11 +413,11 @@ export const officeRoutes: [string, string, Handler][] = [
       tasks: items.map((i) => ({ ...i, result: i.result ? i.result.slice(0, 4000) : null, updatedAt: i.updatedAt.toISOString() })),
       chat: { threadId: thread?.id ?? null, messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, model: m.model, at: m.createdAt })) },
     });
-  }],
+  }, { action: 'office.read', department: departmentFromRoleKey }],
   ['GET', 'office/:roleKey/files', async (_req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
     return json({ files: await listOfficeFiles(role.key) });
-  }],
+  }, { action: 'office.read', department: departmentFromRoleKey }],
   ['POST', 'office/:roleKey/files', async (req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
     const b = await body(req);
@@ -426,13 +427,13 @@ export const officeRoutes: [string, string, Handler][] = [
     const saved = await saveOfficeFile(role.key, name, content);
     await audit('owner', 'office.file.upload', `${role.key}/${name}`, { bytes: saved.bytes });
     return json(saved, 201);
-  }],
+  }, { action: 'office.use', department: departmentFromRoleKey }],
   ['DELETE', 'office/:roleKey/files/:name', async (_req, [roleKey, name]) => {
     const role = await assertEmployeeKey(roleKey);
     await deleteOfficeFile(role.key, name);
     await audit('owner', 'office.file.delete', `${role.key}/${name}`);
     return json({ ok: true });
-  }],
+  }, { action: 'office.use', department: departmentFromRoleKey }],
   ['POST', 'office/:roleKey/chat', async (req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
     const b = await body(req);
@@ -449,7 +450,7 @@ export const officeRoutes: [string, string, Handler][] = [
     await db.chatThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } });
     await audit('owner', 'office.chat', role.key, { length: message.length, included: ctx.included.length, cut: ctx.cut.length });
     return json({ threadId: thread.id, messageId: saved.id, reply: reply.text, model: reply.model, context: { included: ctx.included, cut: ctx.cut, note: ctx.note } });
-  }],
+  }, { action: 'office.use', department: departmentFromRoleKey }],
   ['POST', 'office/:roleKey/delegate', async (req, [roleKey]) => {
     const role = await assertEmployeeKey(roleKey);
     const b = await body(req);
@@ -462,5 +463,5 @@ export const officeRoutes: [string, string, Handler][] = [
     await db.chatMessage.create({ data: { threadId: thread.id, role: 'assistant', content: `Sent to the team as order ${order.id}. The CEO's plan will wait for the owner's approval.` } });
     await startPlan(order.id, role.key);
     return json({ orderId: order.id }, 201);
-  }],
+  }, { action: 'office.use', department: departmentFromRoleKey }],
 ];
