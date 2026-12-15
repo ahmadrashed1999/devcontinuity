@@ -28,6 +28,8 @@ import { peopleRoutes } from '@/server/api/people';
 import { connectorRoutes } from '@/server/api/connector';
 import { runRoutes } from '@/server/api/runs';
 import { mcpRoutes } from '@/server/api/mcp';
+import { inboxRoutes } from '@/server/api/inbox';
+import { notifyRoutes } from '@/server/api/notify';
 import type { Handler, Route } from '@/server/api/routes';
 import { DEMO_MESSAGE, demoAllows, isDemo } from '@/server/demo';
 import { aiOrgEnabled } from '@/server/features';
@@ -36,6 +38,7 @@ import { audit } from '@/server/audit';
 import { authFailureMessage, authFailureStatus, resolveActorFromRequest } from '@/server/auth/actor';
 import { getRequestContext, runWithActor, type Actor } from '@/server/auth/context';
 import { can, PERMISSIONS, type PermissionAction } from '@/server/auth/permissions';
+import { pageOf, pageQuery } from '@/server/pagination';
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -229,10 +232,13 @@ const routes: Route[] = [
     if (q(req, 'endState')) where.endState = q(req, 'endState');
     if (q(req, 'subagents') !== '1') where.isSubagent = false;
     if (q(req, 'q')) where.OR = [{ title: { contains: q(req, 'q') } }, { externalId: { contains: q(req, 'q') } }, { firstUserPrompt: { contains: q(req, 'q') } }];
-    const take = Math.min(Number(q(req, 'limit')) || 50, 200);
-    const skip = Number(q(req, 'offset')) || 0;
-    const [rows, total] = await Promise.all([prisma().session.findMany({ where, orderBy: { endedAt: 'desc' }, take, skip, include: { project: { select: { name: true } } } }), prisma().session.count({ where })]);
-    return json({ total, rows });
+    const qp = pageQuery(req.nextUrl, 50, 200);
+    const [rows, total] = await Promise.all([
+      prisma().session.findMany({ where, orderBy: [{ endedAt: 'desc' }, { id: 'desc' }], take: qp.take, ...(qp.cursorArg ? { cursor: qp.cursorArg, skip: 1 } : { skip: Number(q(req, 'offset')) || 0 }), include: { project: { select: { name: true } } } }),
+      prisma().session.count({ where }),
+    ]);
+    const page = pageOf(rows, qp.limit);
+    return json({ total, rows: page.rows, nextCursor: page.nextCursor });
   }, { action: 'read' }],
   ['GET', 'sessions/:id', async (_r, [id]) => {
     const s = await prisma().session.findUnique({ where: { id }, include: { project: { select: { id: true, name: true } } } });
@@ -285,9 +291,13 @@ const routes: Route[] = [
     const where: Record<string, unknown> = {};
     for (const k of ['projectId', 'sessionId', 'status', 'verification', 'source', 'agent', 'priority']) if (q(req, k)) where[k] = q(req, k);
     if (q(req, 'q')) where.OR = [{ title: { contains: q(req, 'q') } }, { description: { contains: q(req, 'q') } }];
-    const take = Math.min(Number(q(req, 'limit')) || 100, 500);
-    const [rows, total] = await Promise.all([prisma().task.findMany({ where, orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }], take, skip: Number(q(req, 'offset')) || 0, include: { project: { select: { name: true } } } }), prisma().task.count({ where })]);
-    return json({ total, rows });
+    const qp = pageQuery(req.nextUrl, 100, 500);
+    const [rows, total] = await Promise.all([
+      prisma().task.findMany({ where, orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], take: qp.take, ...(qp.cursorArg ? { cursor: qp.cursorArg, skip: 1 } : { skip: Number(q(req, 'offset')) || 0 }), include: { project: { select: { name: true } } } }),
+      prisma().task.count({ where }),
+    ]);
+    const page = pageOf(rows, qp.limit);
+    return json({ total, rows: page.rows, nextCursor: page.nextCursor });
   }, { action: 'read' }],
   ['POST', 'tasks', async (req) => {
     const b = await body(req);
@@ -326,7 +336,12 @@ const routes: Route[] = [
   }, { action: 'write' }],
 
   // ---------- Knowledge ----------
-  ['GET', 'knowledge', async (req) => json(await prisma().knowledgeItem.findMany({ where: { projectId: q(req, 'projectId'), kind: q(req, 'kind') }, orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }], take: 300, include: { project: { select: { name: true } } } })), { action: 'read' }],
+  ['GET', 'knowledge', async (req) => {
+    const qp = pageQuery(req.nextUrl, 100, 300);
+    const rows = await prisma().knowledgeItem.findMany({ where: { projectId: q(req, 'projectId'), kind: q(req, 'kind') }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: qp.take, ...(qp.cursorArg ? { cursor: qp.cursorArg, skip: 1 } : {}), include: { project: { select: { name: true } } } });
+    const page = pageOf(rows, qp.limit);
+    return json(page.rows);
+  }, { action: 'read' }],
   ['POST', 'knowledge', async (req) => {
     const b = await body(req);
     if (typeof b.projectId !== 'string' || typeof b.title !== 'string' || typeof b.body !== 'string') bad('projectId, title and body are required.');
@@ -399,7 +414,7 @@ const routes: Route[] = [
   }, { action: 'read' }],
 ];
 
-routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes, ...connectorRoutes, ...runRoutes, ...mcpRoutes);
+routes.push(...v2Routes, ...liveRoutes, ...authRoutes, ...peopleRoutes, ...connectorRoutes, ...runRoutes, ...mcpRoutes, ...inboxRoutes, ...notifyRoutes);
 // Optional AI organization module: its routes only answer while the module is switched on.
 const ORG_HANDLERS = new Set<Handler>(orgRoutes.map((r) => r[2]));
 routes.push(...orgRoutes);

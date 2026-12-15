@@ -21,6 +21,12 @@ function needServer() {
 }
 
 export const peopleRoutes: Route[] = [
+  // Active people for assigning human seats (any signed-in member may see the directory).
+  ['GET', 'people/directory', async () => {
+    if (!serverMode()) return json({ users: [] });
+    const users = await prisma().user.findMany({ where: { status: 'active' }, orderBy: { name: 'asc' }, select: { id: true, name: true, email: true } });
+    return json({ users });
+  }, { action: 'read' }],
   // ---------- People (company admins) ----------
   ['GET', 'people', async () => {
     needServer();

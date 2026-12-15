@@ -1,5 +1,6 @@
 import { getRequestContext } from './auth/context';
 import { getSetting, prisma } from './db';
+import { enqueueNotification } from './notify/outbound';
 import { redactSecrets } from './security/redact';
 
 /**
@@ -38,6 +39,7 @@ export async function notify(level: NotifyLevel, title: string, body?: string, l
   try {
     if (dedupeKey) await prisma().notification.upsert({ where: { dedupeKey }, create: { ...data, dedupeKey }, update: {} });
     else await prisma().notification.create({ data });
+    await enqueueNotification({ level, title, body: data.body, link });
   } catch {
     /* notifications must never break the caller */
   }

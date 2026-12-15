@@ -13,6 +13,7 @@ import { currentActor } from '@/server/auth/context';
 import { can } from '@/server/auth/permissions';
 import { departmentFromBody, departmentFromPathId, departmentFromRoleId, departmentFromWorkItem } from '@/server/auth/route-access';
 import { serverMode } from '@/server/config';
+import { pageOf, pageQuery } from '@/server/pagination';
 
 /**
  * API of the optional AI organization module. The core API router only dispatches to these routes
@@ -66,8 +67,16 @@ export const orgRoutes: Route[] = [
   ['POST', 'roles', async (req) => {
     const b = await body(req);
     need(str(b.key) && /^[a-z0-9_]{2,40}$/.test(String(b.key)) && str(b.title) && str(b.departmentId), 'key, title and departmentId are required.');
-    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', reportsToKey: str(b.reportsToKey) ?? null, executor: (await validExecutor(b.executor)) ? String(b.executor) : 'api', modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: AUTONOMY.includes(String(b.autonomy)) ? String(b.autonomy) : 'L1', sort: 500 } });
-    await audit('owner', 'role.create', role.key);
+    const kind = b.kind === 'human' ? 'human' : 'agent';
+    let userId: string | null = null;
+    if (kind === 'human') {
+      need(typeof b.userId === 'string' && b.userId.trim(), 'A human role needs a userId (the person filling the seat).');
+      const u = await prisma().user.findFirst({ where: { id: String(b.userId).trim(), status: 'active' }, select: { id: true } });
+      need(u, 'Unknown or disabled user for this human role.');
+      userId = u.id;
+    }
+    const role = await prisma().role.create({ data: { key: String(b.key), departmentId: String(b.departmentId), title: String(b.title), titleAr: str(b.titleAr) ?? String(b.title), level: ['head', 'worker'].includes(String(b.level)) ? String(b.level) : 'worker', kind, userId, reportsToKey: str(b.reportsToKey) ?? null, executor: kind === 'human' ? 'api' : (await validExecutor(b.executor)) ? String(b.executor) : 'api', modelRoute: str(b.modelRoute, 200) ?? 'worker', instructions: str(b.instructions, 8000) ?? 'Do the assigned task carefully and report precisely.', autonomy: AUTONOMY.includes(String(b.autonomy)) ? String(b.autonomy) : 'L1', sort: 500 } });
+    await audit('owner', 'role.create', role.key, { kind });
     return json(role, 201);
   }, { action: 'org.role', department: departmentFromBody }],
   ['PATCH', 'roles/:id', async (req, [id]) => {
@@ -86,6 +95,21 @@ export const orgRoutes: Route[] = [
     }
     if (Array.isArray(b.allowedCommands)) data.allowedCommands = JSON.stringify(b.allowedCommands.map((c) => validateCommand(String(c))));
     if (typeof b.departmentId === 'string') data.departmentId = b.departmentId;
+    if (b.kind !== undefined) {
+      need(b.kind === 'agent' || b.kind === 'human', 'kind must be agent or human.');
+      data.kind = b.kind;
+      if (b.kind === 'agent') data.userId = null;
+    }
+    if (b.userId !== undefined || data.kind === 'human') {
+      const uid = typeof b.userId === 'string' ? b.userId.trim() : '';
+      if (data.kind === 'human' || (b.kind === undefined && typeof b.userId === 'string' && uid)) {
+        need(uid, 'A human role needs a userId (the person filling the seat).');
+        const u = await prisma().user.findFirst({ where: { id: uid, status: 'active' }, select: { id: true } });
+        need(u, 'Unknown or disabled user for this human role.');
+        data.userId = u.id;
+        if (b.kind === undefined) data.kind = 'human';
+      } else if (b.userId === null) data.userId = null;
+    }
     await audit('owner', 'role.update', id, data);
     return json(await prisma().role.update({ where: { id }, data }));
   }, { action: 'org.role', department: departmentFromRoleId }],
@@ -99,7 +123,12 @@ export const orgRoutes: Route[] = [
   }, { action: 'org' }],
 
   // ---------- Orders, work, decisions ----------
-  ['GET', 'orders', async () => json(await prisma().order.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { _count: { select: { workItems: true } } } })), { action: 'read' }],
+  ['GET', 'orders', async (req) => {
+    const qp = pageQuery(req.nextUrl, 100, 200);
+    const rows = await prisma().order.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: qp.take, ...(qp.cursorArg ? { cursor: qp.cursorArg, skip: 1 } : {}), include: { _count: { select: { workItems: true } } } });
+    const page = pageOf(rows, qp.limit);
+    return json(page.rows);
+  }, { action: 'read' }],
   ['POST', 'orders', async (req) => {
     const b = await body(req);
     return json(await createOrder({ instruction: String(b.instruction ?? ''), projectId: str(b.projectId) || null, title: str(b.title), lang: str(b.lang) }), 201);
@@ -146,7 +175,9 @@ export const orgRoutes: Route[] = [
         where.assigneeUserId = actor.userId;
       }
     }
-    return json(await prisma().decisionRequest.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100 }));
+    const qp = pageQuery(req.nextUrl, 100, 200);
+    const rows = await prisma().decisionRequest.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: qp.take, ...(qp.cursorArg ? { cursor: qp.cursorArg, skip: 1 } : {}) });
+    return json(pageOf(rows, qp.limit).rows);
   }, { action: 'read' }],
   ['POST', 'decisions/:id', async (req, [id]) => {
     const b = await body(req);

@@ -105,8 +105,8 @@ export function magicLinkEmail(url: string): { subject: string; text: string; ht
   };
 }
 
-/** Sends one sign-in email through SMTP (loaded only when configured). */
-export async function sendSmtpMail(msg: { to: string; url: string }): Promise<void> {
+/** Sends one generic email through SMTP (loaded only when configured). */
+export async function sendSmtpMessage(msg: { to: string; subject: string; text: string; html?: string }): Promise<void> {
   const host = process.env.DEVCONTINUITY_SMTP_HOST?.trim();
   const from = smtpFrom();
   if (!host || !from) throw new Error('SMTP is not configured.');
@@ -124,6 +124,11 @@ export async function sendSmtpMail(msg: { to: string; url: string }): Promise<vo
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
   });
+  await transport.sendMail({ from, to: msg.to, subject: msg.subject, text: msg.text, ...(msg.html ? { html: msg.html } : {}) });
+}
+
+/** Sends one sign-in email through SMTP (loaded only when configured). */
+export async function sendSmtpMail(msg: { to: string; url: string }): Promise<void> {
   const content = magicLinkEmail(msg.url);
-  await transport.sendMail({ from, to: msg.to, ...content });
+  await sendSmtpMessage({ to: msg.to, ...content });
 }

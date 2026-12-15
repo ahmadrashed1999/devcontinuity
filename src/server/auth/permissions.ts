@@ -42,6 +42,7 @@ export const PERMISSIONS = {
   'office.use': { minLevel: 'member', departmentScoped: true },
   'decision.answer': { minLevel: 'member', departmentScoped: false },
   mcp: { minLevel: 'viewer', departmentScoped: false },
+  inbox: { minLevel: 'viewer', departmentScoped: false },
   'run.report': { minLevel: 'viewer', departmentScoped: false },
   'workitem.claim': { minLevel: 'member', departmentScoped: true, internal: true },
   'workitem.result': { minLevel: 'member', departmentScoped: true, internal: true },
