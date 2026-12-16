@@ -94,6 +94,16 @@ On Windows you can instead run `npm run tray` for a tray icon, and `npm run star
 
 New here? Read the **[usage guide](docs/USAGE.md)**: it walks through the first import, connecting agents, finding things and continuing work.
 
+### Guides and videos
+
+- **Videos (about 2 minutes each):** how it works and how to use it, for yourself or your company.
+  [Watch in English](https://github.com/ahmadrashed1999/devcontinuity/releases/download/v2.1.1/DevContinuity-en.mp4) ·
+  [شاهد بالعربية](https://github.com/ahmadrashed1999/devcontinuity/releases/download/v2.1.1/DevContinuity-ar.mp4)
+- **Illustrated user guide:** personal install, hosting it for a company, setup, roles, connecting
+  computers, daily use, backups and troubleshooting. [English](docs/guide/index.html) ·
+  [العربية](docs/guide/ar/index.html). GitHub shows these pages as code; download one and open it in
+  your browser to read it.
+
 ---
 
 ## Supported agents

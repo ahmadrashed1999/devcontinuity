@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل استخدام DevContinuity</title>
+<meta name="claude:search" content="دليل كامل لاستخدام DevContinuity بالعربية، التطبيق الذي يجمع عمل كل وكلاء البرمجة بالذكاء الاصطناعي في مكان واحد. يشرح التثبيت الشخصي، واستضافته على خادم للشركة مع HTTPS، والإعداد الأول، والأشخاص والأدوار، وربط الأجهزة والوكلاء، والاستخدام اليومي، والسياسات، وتشغيل الخادم، وحل المشكلات. صفحات بلون كحلي داكن مع رسم توضيحي للنظام وخطوات وأوامر قابلة للنسخ، مثل دليل منتج أو دليل مسؤول نظام.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f8fafc,#0b0f19);--panel:light-dark(#ffffff,#111827);--line:light-dark(#e2e8f0,#232b3b);
+--ink:light-dark(#0f172a,#e5e7eb);--mute:light-dark(#475569,#9ca3af);--acc:#5b5ff0;--acc-t:light-dark(#4338ca,#a5b4fc);
+--soft:light-dark(#eef0ff,#1e2050);--ok:light-dark(#15803d,#4ade80);--warn:light-dark(#a16207,#fbbf24);
+--navy:#0b0f19;--navy2:#111827;--navy3:#1a2233}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 Tajawal,Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.3;margin:0 0 .5em;font-weight:800;letter-spacing:-.02em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,40px)}h3{font-size:19px;font-weight:700;letter-spacing:0;line-height:1.3}
+p{margin:0 0 1em;max-width:70ch}
+a{color:var(--acc-t)}
+code,pre{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-size:14px}
+:not(pre)>code{background:var(--soft);color:var(--acc-t);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--mute)}
+.mute{color:var(--mute)}.small{font-size:14px}
+
+/* hero */
+.hero{background:var(--navy);color:#e5e7eb}
+.hero .lead{color:#cbd5e1}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;margin-bottom:28px;color:#fff}
+.brand i{width:30px;height:30px;border-radius:8px;background:var(--acc);display:grid;place-items:center;font-style:normal;font-size:15px}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:28px}
+@media(max-width:480px){.paths{grid-template-columns:minmax(0,1fr)}}
+.path{display:block;text-decoration:none;color:#e5e7eb;background:var(--navy2);border:1px solid #232b3b;border-radius:14px;padding:16px 18px;min-height:44px}
+.path:hover,.path:focus-visible{border-color:var(--acc);outline:none}
+.path b{display:block;color:#fff;font-size:17px}.path span{font-size:14px;color:#9ca3af}
+svg.sys{width:100%;height:auto;display:block}
+.sys text{font-family:Tajawal,Inter,system-ui,sans-serif}
+
+/* nav */
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute);font-size:14px;font-weight:500;padding:10px 12px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft);color:var(--acc-t);outline:none}
+@media(max-width:900px){nav.scroll{position:static}}
+.scroll{overflow-x:auto}
+
+/* sections */
+section:nth-of-type(even){background:var(--panel);border-block:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:860px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px}
+section:nth-of-type(odd) .card{background:var(--panel)}
+.card h3{margin-bottom:.35em}.card p:last-child{margin-bottom:0}
+
+/* steps */
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:18px}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px}
+ol.steps>li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+ol.steps h3{margin:.35em 0 .3em}
+
+/* code */
+.code{position:relative;margin:10px 0 4px}
+.code pre{margin:0;background:var(--navy);color:#e5e7eb;border:1px solid #232b3b;border-radius:12px;padding:14px 16px;padding-right:84px;line-height:1.55}
+.code pre .c{color:#8a94a6}
+.code{direction:ltr}
+code{unicode-bidi:isolate;direction:ltr}
+.copy{position:absolute;top:8px;right:8px;font-family:Tajawal,Inter,sans-serif!important;min-height:36px;min-width:64px;border-radius:8px;border:1px solid #3b4456;background:var(--navy3);color:#e5e7eb;font:500 13px Inter,sans-serif;cursor:pointer}
+.copy:hover,.copy:focus-visible{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+/* chips + notes */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.chips li{background:var(--soft);color:var(--acc-t);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:500}
+.note{border-inline-start:4px solid var(--warn);background:light-dark(#fffbeb,#2e2410);padding:14px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.note p{margin:0}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:20px 0 8px}
+@media(max-width:860px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.flow div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}
+.flow b{display:block;color:var(--acc-t);font-size:15px}
+dl.faq{margin:0;display:grid;gap:14px}
+dl.faq dt{font-weight:700}dl.faq dd{margin:4px 0 0;color:var(--mute);max-width:80ch}
+footer{background:var(--navy);color:#9ca3af;font-size:14px}
+footer a{color:#a5b4fc}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="brand"><i>D</i>DevContinuity</div>
+      <h1>كل ما يفعله وكلاء البرمجة بالذكاء الاصطناعي، في مكان واحد</h1>
+      <p class="lead">يجمع DevContinuity ما يفعله Claude Code وCodex وCursor وGemini CLI وأكثر من عشرة وكلاء آخرين، فتستطيع البحث فيه، وإكمال العمل من حيث توقف أي وكيل، وإدارة فريق كامل من الأشخاص والوكلاء من مكتب واحد.</p>
+      <p class="lead">استخدمه وحدك على جهازك، أو استضفه مرة واحدة لشركتك كلها.</p>
+      <div class="paths">
+        <a class="path" href="#personal"><b>لي وحدي</b><span>أمر واحد، ويعمل على جهازك</span></a>
+        <a class="path" href="#host"><b>لشركتي</b><span>خادم واحد، والجميع يتصل به</span></a>
+      </div>
+    </div>
+    <svg class="sys" direction="ltr" style="direction:ltr" viewBox="0 0 640 440" role="img" aria-label="أجهزة الموظفين ترسل عمل وكلائها إلى خادم الشركة عبر HTTPS، والموظفون يدخلون إلى الخادم نفسه من المتصفح ليروا المكتب والوارد والجلسات.">
+      <defs>
+        <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2050"/><stop offset="1" stop-color="#131a2e"/></linearGradient>
+        <linearGradient id="rack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#161e2d"/></linearGradient>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b5ff0"/></marker>
+      </defs>
+      <g id="laptops"></g>
+      <path d="M150 92 C215 92 210 170 262 182" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <path d="M150 222 L258 222" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <path d="M150 352 C215 352 210 272 262 262" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <text x="204" y="208" fill="#a5b4fc" font-size="12" text-anchor="middle">نشاط الوكلاء</text>
+      <ellipse cx="342" cy="372" rx="78" ry="10" fill="#000" opacity=".35"/>
+      <rect x="270" y="110" width="144" height="258" rx="14" fill="url(#rack)" stroke="#2c3648"/>
+      <rect x="270" y="110" width="144" height="6" rx="3" fill="#3b4456"/>
+      <text x="342" y="100" fill="#e5e7eb" font-size="13" font-weight="700" text-anchor="middle" direction="ltr">ai.yourcompany.com</text>
+      <g id="units"></g>
+      <path d="M418 222 L470 222" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <text x="444" y="208" fill="#a5b4fc" font-size="12" text-anchor="middle">الدخول</text>
+      <rect x="476" y="132" width="156" height="184" rx="10" fill="#111827" stroke="#2c3648"/>
+      <rect x="476" y="132" width="156" height="24" rx="10" fill="#1a2233"/>
+      <circle cx="490" cy="144" r="3.5" fill="#f87171"/><circle cx="502" cy="144" r="3.5" fill="#fbbf24"/><circle cx="514" cy="144" r="3.5" fill="#4ade80"/>
+      <rect x="476" y="156" width="48" height="160" fill="#0d1220"/>
+      <g id="nav"></g>
+      <g id="desks"></g>
+      <text x="554" y="336" fill="#9ca3af" font-size="12" text-anchor="middle">المكتب · الوارد · الجلسات</text>
+    </svg>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="الأقسام">
+  <a href="#personal">الاستخدام الشخصي</a><a href="#host">استضافة خادم</a><a href="#setup">الإعداد الأول</a><a href="#people">الأشخاص والأدوار</a><a href="#connect">ربط الأجهزة</a><a href="#daily">الاستخدام اليومي</a><a href="#rules">السياسات والبيانات</a><a href="#operate">تشغيل الخادم</a><a href="#help">حل المشكلات</a>
+</nav>
+
+<section id="personal" class="band"><div class="wrap two">
+  <div>
+    <h2>لنفسك: أمر واحد، ولا شيء لإعداده</h2>
+    <p>الوضع الشخصي يعمل على جهازك ويحتفظ بكل شيء عليه. يجد الوكلاء الذين تستخدمهم ويستورد سجلهم في أول تشغيل، وبعد ذلك تظهر الجلسات الجديدة وحدها.</p>
+    <p class="mute small">تحتاج Node.js بإصدار 22.5 أو أحدث، وGit.</p>
+    <div class="code"><pre>npm install -g github:ahmadrashed1999/devcontinuity
+devcontinuity</pre></div>
+    <p class="small mute">أول تثبيت يبني التطبيق مرة واحدة (بضع دقائق)، ثم يفتح <code>http://localhost:3210</code>. بياناتك في <code>~/.devcontinuity</code>. للتحديث شغّل أمر التثبيت مرة أخرى. على ويندوز، الأمر <code>npm run tray</code> من نسخة المصدر يضع أيقونة في شريط المهام تبدأ مع ويندوز.</p>
+  </div>
+  <div>
+    <h3>وكلاء يقرأهم وحده</h3>
+    <ul class="chips"><li>Claude Code</li><li>Codex CLI</li><li>OpenCode</li><li>Antigravity</li><li>Cline</li><li>Roo Code</li><li>Kilo Code</li><li>Copilot Chat</li><li>Continue</li><li>Aider</li><li>Zed</li></ul>
+    <h3 style="margin-top:22px">وكلاء تربطهم مرة واحدة</h3>
+    <p class="small mute">هؤلاء ليس لهم ملف سجل يُقرأ، فيضيف DevContinuity خطافًا (hook). يعرض التغيير بالضبط أولًا، ويأخذ نسخة احتياطية من الملف الأصلي.</p>
+    <div class="code"><pre>devcontinuity connect cursor --yes
+devcontinuity connect gemini-cli --yes
+devcontinuity connect windsurf --yes</pre></div>
+    <p class="small mute">وأيضًا Qwen Code وCopilot CLI وKiro. ملفات التصدير من ChatGPT وClaude.ai تدخل عبر <b>مركز الاستيراد</b>. وأي أداة أخرى يمكنها الإرسال عبر واجهة HTTP أو OpenTelemetry أو أداة MCP <code>log_summary</code>.</p>
+  </div>
+</div></section>
+
+<section id="host" class="band"><div class="wrap">
+  <h2>لشركتك: استضفه على خادم واحد في حوالي 10 دقائق</h2>
+  <p class="lead">خادم لينكس واحد يشغّل قاعدة البيانات والتطبيق وعاملًا في الخلفية وHTTPS. يدخل الموظفون ببريد العمل أو بالدخول الموحّد لشركتك، وترسل أجهزتهم عمل وكلائهم إليه.</p>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>ما تحتاجه</h3>
+      <table class="stack"><thead><tr><th>العنصر</th><th>التفاصيل</th></tr></thead><tbody>
+        <tr><td>خادم لينكس</td><td>معالجان، 4 جيجابايت ذاكرة، 40 جيجابايت قرص للبداية. أي سحابة (AWS أو Azure أو Google Cloud أو DigitalOcean أو Hetzner) أو خادمك الخاص. يعمل Ubuntu 24.04 جيدًا.</td></tr>
+        <tr><td>Docker</td><td>مع إضافة compose: <code>curl -fsSL https://get.docker.com | sh</code></td></tr>
+        <tr><td>Node.js 20 أو أحدث</td><td>فقط لسكربت الإعدادات الذي يُشغَّل مرة واحدة.</td></tr>
+        <tr><td>اسم نطاق</td><td>مثل <code>ai.yourcompany.com</code> يشير إلى الخادم، مع فتح المنفذين 80 و443 لموظفيك أو لشبكتك الخاصة (VPN).</td></tr>
+        <tr><td>طريقة دخول</td><td>حساب SMTP لروابط الدخول بالبريد، أو دخول موحّد (Microsoft Entra ID أو Okta أو Google Workspace أو Keycloak).</td></tr>
+      </tbody></table>
+    </div>
+    <ol class="steps">
+      <li><div><h3>نزّل الكود واكتب الإعدادات</h3>
+        <div class="code"><pre>git clone https://github.com/ahmadrashed1999/devcontinuity.git
+cd devcontinuity
+node scripts/server-env.mjs --domain ai.yourcompany.com --admin you@yourcompany.com</pre></div>
+        <p class="small mute">يكتب هذا ملف <code>.env</code> بكلمات سر ومفاتيح عشوائية قوية، ولا يكتب فوق ملف موجود أبدًا.</p></div></li>
+      <li><div><h3>اختر طريقة دخول الموظفين</h3>
+        <p class="small">افتح <code>.env</code> واملأ قسمًا واحدًا: أسطر <code>DEVCONTINUITY_SMTP_*</code> لروابط البريد، أو أسطر <code>DEVCONTINUITY_OIDC_*</code> للدخول الموحّد. سجّل <code>https://ai.yourcompany.com/api/auth/oidc/callback</code> كعنوان إعادة التوجيه. مع Entra ID استخدم مُصدِر المستأجر الواحد، وضع <code>DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1</code>.</p>
+        <p class="small mute">اختياري: <code>DEVCONTINUITY_ALLOWED_DOMAINS=yourcompany.com</code> يسمح لكل من لديه بريد الشركة بالدخول دون دعوة.</p></div></li>
+      <li><div><h3>شغّله</h3>
+        <div class="code"><pre>docker compose -f docker-compose.prod.yml up -d --build</pre></div>
+        <p class="small mute">يحصل Caddy على شهادة HTTPS وحده، وتُطبَّق تغييرات قاعدة البيانات عند كل تشغيل.</p></div></li>
+      <li><div><h3>ادخل بصفتك المسؤول</h3>
+        <p class="small">افتح <code>https://ai.yourcompany.com</code> وادخل ببريد المسؤول، فيفتح معالج الإعداد.</p></div></li>
+    </ol>
+  </div>
+  <div class="note"><p><b>احفظ ملف <code>.env</code> سرًّا وخذ منه نسخة احتياطية.</b> فيه مفتاح الخزنة الذي يشفّر مفاتيح مزوّدي الذكاء الاصطناعي المحفوظة، وبدونه لا يمكن قراءتها.</p></div>
+  <div class="three" style="margin-top:24px">
+    <div class="card"><h3>خادم واحد</h3><p class="small">الطريقة أعلاه. الأنسب لمعظم الشركات، حتى بضع مئات من الموظفين. الدليل: <code>docs/SELF-HOST.md</code>.</p></div>
+    <div class="card"><h3>إعداد أكبر على AWS</h3><p class="small">Terraform في <code>infra/aws</code>: قاعدة Postgres مُدارة، وS3، وعدة نسخ من التطبيق والعامل، والدخول عند موازن الأحمال، وتشغيل الوكلاء في مهام معزولة. الدليل: <code>docs/DEPLOY-AWS.md</code>.</p></div>
+    <div class="card"><h3>للتجربة فقط</h3><p class="small"><code>docker compose up --build</code> يشغّله على <code>localhost:3210</code> بأسرار تجريبية ودون HTTPS. ليس للبيانات الحقيقية.</p></div>
+  </div>
+</div></section>
+
+<section id="setup" class="band"><div class="wrap">
+  <h2>الإعداد الأول: المعالج يرشد المسؤول خطوة بخطوة</h2>
+  <p>تفتح صفحة <b>الإعداد</b> بعد أول دخول للمسؤول، وتبقى في الشريط الجانبي تحت قسم المسؤول. يمكن تخطي أي خطوة وإكمالها لاحقًا.</p>
+  <div class="flow">
+    <div><b>الشركة</b>الاسم الذي يظهر في الشريط الجانبي والرسائل.</div>
+    <div><b>الدخول</b>يعرض طرق الدخول المُعدّة.</div>
+    <div><b>مزوّدو الذكاء</b>مفاتيح منظمة الذكاء الاصطناعي، محفوظة مشفّرة.</div>
+    <div><b>القالب</b>أقسام وأدوار جاهزة، مثل شركة برمجيات.</div>
+    <div><b>الأشخاص</b>استيراد الجميع من ملف CSV.</div>
+    <div><b>الإنهاء</b>يُعلَّم الإعداد كمكتمل.</div>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>ملف CSV للموظفين</h3>
+      <p class="small">صف لكل شخص. عمود المدير يأخذ بريد المدير. تُطابَق الأقسام بالاسم، وتُنشأ الجديدة. المعاينة تعرض كل تغيير قبل حفظ أي شيء.</p>
+      <div class="code"><pre>name,email,department,title,manager
+Sara Haddad,sara@yourcompany.com,Engineering,Backend Developer,you@yourcompany.com
+Omar Khalil,omar@yourcompany.com,Quality Assurance,QA Engineer,sara@yourcompany.com</pre></div>
+      <p class="small mute">الأسماء أمثلة. إذا كان للمدير حساب لكن بلا مقعد في المكتب بعد (غالبًا المسؤول الذي يستورد)، يُستورد الشخص مع تنبيه. أعطِ المدير مقعدًا ثم استورد مرة أخرى لربطهما.</p>
+    </div>
+    <div>
+      <h3>منظمة الذكاء الاصطناعي</h3>
+      <p class="small">اختيارية. وكيل "مدير تنفيذي" يخطط للطلبات، وعمّال ذكاء اصطناعي في كل قسم ينفذونها داخل نسخ Git معزولة، مع موافقتك في كل خطوة. فعّلها من المعالج أو من <b>الإعدادات ← الميزات</b>. المقعد في المكتب الافتراضي يمكن أن يكون شخصًا أو وكيلًا.</p>
+      <h3 style="margin-top:20px">الإعدادات كملف</h3>
+      <p class="small">يستطيع المسؤول تصدير الإعداد كله (الأقسام والأدوار والسياسات) بصيغة YAML، وتعديله، ورؤية الفروق قبل تطبيقه. وإذا غيّر أحد شيئًا في الأثناء يُرفض التطبيق، فلا يُكتب فوق شيء دون علمك.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="people" class="band"><div class="wrap">
+  <h2>الأشخاص والأدوار: كل شخص يرى عمله، والمدير يرى عمل فريقه</h2>
+  <p>لكل شخص مستوى في قسم معيّن أو على مستوى الشركة. نصوص جلسات الوكلاء خاصة افتراضيًا.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>المستوى</th><th>جلسات الوكلاء التي يقرؤها</th><th>يستطيع التعديل</th><th>التكاليف وسجل التدقيق</th><th>الأشخاص والإعدادات</th></tr></thead>
+    <tbody>
+      <tr><td><b>قارئ</b></td><td>جلساته فقط</td><td class="no">لا</td><td class="no">لا</td><td class="no">لا</td></tr>
+      <tr><td><b>عضو</b></td><td>جلساته فقط</td><td class="yes">نعم</td><td class="no">لا</td><td class="no">لا</td></tr>
+      <tr><td><b>مدير</b></td><td>جلساته وجلسات أشخاص أقسامه</td><td class="yes">نعم</td><td class="yes">نعم</td><td class="no">لا</td></tr>
+      <tr><td><b>مسؤول</b></td><td>جلسات الجميع</td><td class="yes">نعم</td><td class="yes">نعم</td><td class="yes">نعم</td></tr>
+    </tbody></table></div>
+  <div class="three" style="margin-top:24px">
+    <div class="card"><h3>إضافة الأشخاص</h3><p class="small">من <b>الإعدادات ← الأشخاص</b> واحدًا واحدًا، أو بملف CSV في الإعداد، أو تلقائيًا لكل من لديه بريد في نطاق مسموح. العناوين في <code>DEVCONTINUITY_ADMIN_EMAILS</code> يصبح أصحابها مسؤولين عند أول دخول.</p></div>
+    <div class="card"><h3>إزالة الأشخاص</h3><p class="small">تعطيل الشخص يُنهي كل جلسات دخوله ورموزه مرة واحدة. ويستطيع المسؤول أيضًا تصدير بيانات الشخص أو حذفها من هناك.</p></div>
+    <div class="card"><h3>الموافقات تصل للشخص الصحيح</h3><p class="small">عندما يحتاج وكيل إلى قرار، يذهب الطلب إلى رئيس القسم (شخص في مقعد الرئيس أو مدير القسم)، أو إلى المسؤولين إن لم يوجد. ويظهر في صندوق الوارد عندهم.</p></div>
+  </div>
+</div></section>
+
+<section id="connect" class="band"><div class="wrap two">
+  <div>
+    <h2>اربط كل جهاز مرة واحدة</h2>
+    <p>بعدها يرسل كل وكيل على ذلك الجهاز عمله إلى خادم الشركة، باسم صاحب الجهاز.</p>
+    <ol class="steps">
+      <li><div><h3>أنشئ رمز ربط (Connector)</h3><p class="small">ادخل، ثم استخدم زر <b>إنشاء رمز الربط</b> في الصفحة الرئيسية، أو اذهب إلى <b>الإعدادات ← رموز API</b> واختر النوع <b>Connector</b>. يظهر الرمز مرة واحدة فقط، ويُحفظ منه أثره المشفّر (hash) فقط.</p></div></li>
+      <li><div><h3>ثبّت واربط</h3>
+        <div class="code"><pre>npm install -g github:ahmadrashed1999/devcontinuity
+devcontinuity connect --server https://ai.yourcompany.com</pre></div>
+        <p class="small mute">الصق الرمز عندما يُطلب، أو مرّره بـ <code>--token</code>. يحتاج Node.js بإصدار 22.5 أو أحدث.</p></div></li>
+    </ol>
+  </div>
+  <div>
+    <h3>اختر ما يخرج من الجهاز</h3>
+    <table class="stack"><thead><tr><th>الخيار</th><th>ماذا يفعل</th></tr></thead><tbody>
+      <tr><td><code>--summaries</code></td><td>يرسل الملخصات فقط، ولا يرسل النصوص الكاملة أبدًا.</td></tr>
+      <tr><td><code>--full</code></td><td>يرسل النصوص الكاملة، إذا سمحت سياسة الشركة.</td></tr>
+      <tr><td><code>--private "client-*"</code></td><td>المشاريع المطابقة للنمط تبقى على الجهاز. افصل بين عدة أنماط بفواصل.</td></tr>
+    </tbody></table>
+    <p class="small mute" style="margin-top:12px">تُحذف الأسرار المعروفة (المفاتيح والرموز وكلمات السر) قبل إرسال أي شيء. ويستطيع المسؤول وضع حد على مستوى الشركة لا يستطيع الموظف تخفيفه. الأمر <code>devcontinuity disconnect --server</code> يلغي الربط كله.</p>
+    <h3 style="margin-top:20px">وكلاء يعملون على الخادم</h3>
+    <p class="small">يمكن للوكلاء أيضًا استخدام الخادم مباشرة عبر نقطة MCP ‏<code>/api/mcp</code> برمز من نوع <b>Agent</b>: ذاكرة مشتركة للمشروع، وبحث، ومهام، وتسجيل ما قاموا به.</p>
+  </div>
+</div></section>
+
+<section id="daily" class="band"><div class="wrap">
+  <h2>الاستخدام اليومي: اعثر على أي شيء فعله وكيل، وأكمل من عنده</h2>
+  <div class="three" style="margin-top:20px" id="pages"></div>
+  <h3 style="margin-top:28px">من الطرفية</h3>
+  <div class="code"><pre>devcontinuity search "payment webhook"
+devcontinuity resume --project my-app --agent codex   <span class="c"># ملخص للإكمال في وكيل آخر</span>
+devcontinuity handoff --project my-app --drop-in      <span class="c"># يكتب RESUME.md داخل المستودع</span>
+devcontinuity agents                                  <span class="c"># ما المتصل وماذا سجّل</span></pre></div>
+</div></section>
+
+<section id="rules" class="band"><div class="wrap two">
+  <div>
+    <h2>السياسات والبيانات: المسؤول يحدد الحدود</h2>
+    <h3>سياسات الشركة</h3>
+    <p class="small">من صفحة الإعداد: أي الوكلاء مسموح استخدامهم، وكم يستطيع عامل الذكاء الاصطناعي أن يفعل دون أن يسأل، وميزانية شهرية لكل قسم، ومفتاح إيقاف لكل قسم يوقف وكلاءه فورًا. والزر الأحمر <b>إيقاف الكل</b> في الأعلى يوقف كل الوكلاء.</p>
+    <h3>مدة الاحتفاظ بالبيانات</h3>
+    <p class="small">من <b>الإعدادات ← البيانات ومدة الاحتفاظ</b>: كم يومًا تُحفظ نصوص الجلسات، وتشغيلات الوكلاء المنتهية، وسجل التدقيق. الحقل الفارغ يعني إلى الأبد، وهو الافتراضي. يحذف العامل البيانات الأقدم كل 15 دقيقة على دفعات صغيرة. وسجلات الأشخاص المحذوفين وتغييرات مدة الاحتفاظ تُحفظ دائمًا.</p>
+  </div>
+  <div>
+    <h3>الأمان</h3>
+    <ul class="small" style="padding-inline-start:18px;margin:0">
+      <li>يستجيب الخادم على اسم نطاقه فقط، ودائمًا عبر HTTPS. وCaddy وحده له منافذ مفتوحة.</li>
+      <li>جلسة الدخول تدوم 30 يومًا وتنتهي عند تسجيل الخروج. رابط الدخول يعمل مرة واحدة وينتهي بعد 15 دقيقة.</li>
+      <li>مفاتيح مزوّدي الذكاء الاصطناعي مشفّرة بمفتاح الخزنة الموجود في <code>.env</code>.</li>
+      <li>كل إجراء للمسؤول مسجّل في سجل التدقيق (<b>النشاط</b>).</li>
+      <li><code>DEVCONTINUITY_API_TOKEN</code> رمز مسؤول للطوارئ فقط، عامله ككلمة سر.</li>
+    </ul>
+    <p class="small mute" style="margin-top:12px">المزيد في <code>docs/SECURITY-OVERVIEW.md</code> و<code>docs/RUNBOOK.md</code>.</p>
+  </div>
+</div></section>
+
+<section id="operate" class="band"><div class="wrap">
+  <h2>تشغيل الخادم: ستة أوامر تكفي</h2>
+  <p class="mute small">شغّلها داخل مجلد <code>devcontinuity</code> على الخادم.</p>
+  <div id="ops"></div>
+  <div class="note"><p>خذ نسخة احتياطية من قاعدة البيانات ومن <code>.env</code> كل يوم، واحفظ نسخة خارج الخادم.</p></div>
+</div></section>
+
+<section id="help" class="band"><div class="wrap">
+  <h2>حل المشكلات</h2>
+  <dl class="faq" id="faq"></dl>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>الكود والتوثيق الكامل: <a href="https://github.com/ahmadrashed1999/devcontinuity" dir="ltr">github.com/ahmadrashed1999/devcontinuity</a>. وفي المستودع: <code>docs/SELF-HOST.md</code> و<code>docs/DEPLOY-AWS.md</code> و<code>docs/USAGE.md</code> و<code>docs/RUNBOOK.md</code>.</p>
+  <p style="margin:0">الواجهة متوفرة بالعربية والإنجليزية: استخدم زر اللغة في الشريط العلوي.</p>
+</div></footer>
+
+<script>
+{
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // الأسماء أمثلة
+  const people = [['سارة', 'Claude Code', 30], ['عمر', 'Codex', 160], ['لينا', 'Cursor', 290]];
+  document.getElementById('laptops').innerHTML = people.map(([n, a, y]) => `
+    <ellipse cx="80" cy="${y + 112}" rx="70" ry="6" fill="#000" opacity=".3"/>
+    <rect x="24" y="${y + 20}" width="112" height="72" rx="7" fill="#2c3648"/>
+    <rect x="30" y="${y + 26}" width="100" height="60" rx="4" fill="url(#scr)"/>
+    <rect x="38" y="${y + 36}" width="44" height="5" rx="2" fill="#5b5ff0"/>
+    <rect x="38" y="${y + 47}" width="78" height="4" rx="2" fill="#3b4456"/>
+    <rect x="38" y="${y + 56}" width="62" height="4" rx="2" fill="#3b4456"/>
+    <rect x="38" y="${y + 65}" width="70" height="4" rx="2" fill="#3b4456"/>
+    <path d="M14 ${y + 92} H146 L140 ${y + 104} H20 Z" fill="#3b4456"/>
+    <path d="M14 ${y + 92} H146" stroke="#6b7789" stroke-width="1.5"/>
+    <text x="80" y="${y + 12}" fill="#e5e7eb" font-size="13" font-weight="600" text-anchor="middle">${n} · ${a}</text>`).join('');
+
+  const units = [['Caddy', 'HTTPS', 132], ['التطبيق', 'المنفذ 3210', 192], ['العامل', 'المهام والاحتفاظ', 252], ['Postgres', 'قاعدة البيانات', 312]];
+  document.getElementById('units').innerHTML = units.map(([t, s, y]) => `
+    <rect x="282" y="${y}" width="120" height="48" rx="8" fill="#0d1220" stroke="#2c3648"/>
+    <circle class="dot" cx="296" cy="${y + 24}" r="4" fill="#4ade80"/>
+    <text x="308" y="${y + 21}" fill="#e5e7eb" font-size="13" font-weight="600">${t}</text>
+    <text x="308" y="${y + 37}" fill="#9ca3af" font-size="11">${s}</text>`).join('');
+
+  document.getElementById('nav').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="484" y="${168 + i * 22}" width="${i === 0 ? 32 : 26}" height="6" rx="3" fill="${i === 0 ? '#5b5ff0' : '#3b4456'}"/>`).join('');
+  const desks = [[536, 172, '#5b5ff0'], [580, 172, '#4ade80'], [536, 222, '#fbbf24'], [580, 222, '#5b5ff0'], [536, 272, '#4ade80'], [580, 272, '#f87171']];
+  document.getElementById('desks').innerHTML = desks.map(([x, y, c]) => `
+    <rect x="${x}" y="${y + 18}" width="36" height="14" rx="3" fill="#2c3648"/>
+    <circle cx="${x + 18}" cy="${y + 10}" r="8" fill="${c}"/>`).join('');
+
+  const pages = [
+    ['الرئيسية', 'ما فعله كل وكيل اليوم. وعلى خادم شركة جديد تعرض أمرَي ربط الجهاز.'],
+    ['الجلسات والبحث', 'كل جلسة وكيل بطلباتها واستدعاءات الأدوات والملفات التي تغيّرت. وابحث فيها كلها مرة واحدة.'],
+    ['إكمال العمل', 'عندما يصل وكيل إلى حده، ملخص يسمح لوكيل آخر بالإكمال من حيث توقف.'],
+    ['المكتب الافتراضي', 'الأقسام طوابق، وكل مقعد شخص أو وكيل، مع حالة مباشرة. تحرّك بالأزرار W A S D، بعرض ثنائي أو ثلاثي الأبعاد.'],
+    ['صندوق الوارد', 'ما ينتظرك: قرارات ومراجعات ومهام وإشارات من الأشخاص والوكلاء.'],
+    ['الطلبات والمهام', 'أعطِ منظمة الذكاء الاصطناعي طلبًا، وتابعه من التخطيط إلى التنفيذ والمراجعة.'],
+    ['التكاليف', 'استهلاك الرموز والمال لكل وكيل وشخص وقسم. للمديرين والمسؤولين.'],
+    ['النشاط', 'سجل التدقيق: من فعل ماذا ومتى.'],
+    ['الإعدادات', 'رموزك والربط والإشعارات (Slack وTeams والبريد). وللمسؤول: الأشخاص والدخول والبيانات.']
+  ];
+  document.getElementById('pages').innerHTML = pages.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></div>`).join('');
+
+  const dc = 'docker compose -f docker-compose.prod.yml';
+  const ops = [
+    ['معرفة ما يعمل', `${dc} ps`],
+    ['قراءة السجلات', `${dc} logs -f web worker`],
+    ['تطبيق تغيير في .env', `${dc} up -d`],
+    ['التحديث إلى آخر إصدار', `git pull && ${dc} up -d --build`],
+    ['نسخ احتياطي لقاعدة البيانات', `${dc} exec -T db pg_dump -U devcontinuity -Fc devcontinuity > backup-$(date +%F).dump`],
+    ['استعادة نسخة احتياطية', `${dc} exec -T db pg_restore -U devcontinuity -d devcontinuity --clean < backup.dump`]
+  ];
+  document.getElementById('ops').innerHTML = ops.map(([t, c]) => `<h3 style="margin:18px 0 0">${esc(t)}</h3><div class="code"><pre>${esc(c)}</pre></div>`).join('');
+
+  const faq = [
+    ['رسالة "Unknown host name"', 'العنوان في المتصفح ليس النطاق المكتوب في .env. استخدم https://ai.yourcompany.com بالضبط.'],
+    ['لا توجد شهادة HTTPS', 'يجب أن يشير اسم النطاق إلى هذا الخادم، مع فتح المنفذين 80 و443، قبل أول تشغيل. السبب يظهر في: docker compose -f docker-compose.prod.yml logs caddy'],
+    ['رسالة الدخول لا تصل', 'راجع أسطر SMTP في .env، ثم سجلات التطبيق. يجب أن يكون الشخص مدعوًّا، أو مذكورًا في DEVCONTINUITY_ADMIN_EMAILS، أو لديه بريد في نطاق مسموح.'],
+    ['رسالة "اطلب من المسؤول دعوتك"', 'يضيف المسؤول الشخص من الإعدادات ← الأشخاص، أو بملف CSV في الإعداد.'],
+    ['شخص لا يرى أي جلسات', 'جهازه لم يُربط بعد، أو رُبط برمز شخص آخر. شغّل devcontinuity connect --server مرة أخرى برمز الربط الخاص به.'],
+    ['وكيل لا يظهر', 'شغّل devcontinuity agents على ذلك الجهاز. الوكلاء الذين يعملون بالخطافات (Cursor وGemini CLI وWindsurf) يحتاجون devcontinuity connect <agent> --yes مرة واحدة.'],
+    ['مفاتيح الذكاء الاصطناعي المحفوظة توقفت', 'تغيّر مفتاح الخزنة في .env. استعد ملف .env الأصلي من النسخة الاحتياطية.']
+  ];
+  document.getElementById('faq').innerHTML = faq.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('');
+
+  for (const box of document.querySelectorAll('.code')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'نسخ';
+    b.addEventListener('click', async () => {
+      const text = [...box.querySelector('pre').childNodes].filter((n) => !(n.classList && n.classList.contains('c'))).map((n) => n.textContent).join('').replace(/[ \t]+$/gm, '');
+      try { await navigator.clipboard.writeText(text); b.textContent = 'تم النسخ'; } catch { b.textContent = 'حدّده يدويًا'; }
+      setTimeout(() => { b.textContent = 'نسخ'; }, 1600);
+    });
+    box.appendChild(b);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevContinuity user guide</title>
+<meta name="claude:search" content="A complete how-to guide for DevContinuity, the app that keeps every AI coding agent's work in one place. It covers installing it for yourself, hosting it on a company server with HTTPS, first-run setup, people and roles, connecting computers and agents, daily use, policies, operations and troubleshooting. Dark navy pages with an illustrated system diagram, step lists and copyable commands, like a product handbook or admin manual.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f8fafc,#0b0f19);--panel:light-dark(#ffffff,#111827);--line:light-dark(#e2e8f0,#232b3b);
+--ink:light-dark(#0f172a,#e5e7eb);--mute:light-dark(#475569,#9ca3af);--acc:#5b5ff0;--acc-t:light-dark(#4338ca,#a5b4fc);
+--soft:light-dark(#eef0ff,#1e2050);--ok:light-dark(#15803d,#4ade80);--warn:light-dark(#a16207,#fbbf24);
+--navy:#0b0f19;--navy2:#111827;--navy3:#1a2233}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em;font-weight:800;letter-spacing:-.02em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,40px)}h3{font-size:19px;font-weight:700;letter-spacing:0;line-height:1.3}
+p{margin:0 0 1em;max-width:70ch}
+a{color:var(--acc-t)}
+code,pre{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-size:14px}
+:not(pre)>code{background:var(--soft);color:var(--acc-t);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--mute)}
+.mute{color:var(--mute)}.small{font-size:14px}
+
+/* hero */
+.hero{background:var(--navy);color:#e5e7eb}
+.hero .lead{color:#cbd5e1}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;margin-bottom:28px;color:#fff}
+.brand i{width:30px;height:30px;border-radius:8px;background:var(--acc);display:grid;place-items:center;font-style:normal;font-size:15px}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:28px}
+@media(max-width:480px){.paths{grid-template-columns:minmax(0,1fr)}}
+.path{display:block;text-decoration:none;color:#e5e7eb;background:var(--navy2);border:1px solid #232b3b;border-radius:14px;padding:16px 18px;min-height:44px}
+.path:hover,.path:focus-visible{border-color:var(--acc);outline:none}
+.path b{display:block;color:#fff;font-size:17px}.path span{font-size:14px;color:#9ca3af}
+svg.sys{width:100%;height:auto;display:block}
+.sys text{font-family:Inter,system-ui,sans-serif}
+
+/* nav */
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute);font-size:14px;font-weight:500;padding:10px 12px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft);color:var(--acc-t);outline:none}
+@media(max-width:900px){nav.scroll{position:static}}
+.scroll{overflow-x:auto}
+
+/* sections */
+section:nth-of-type(even){background:var(--panel);border-block:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:860px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px}
+section:nth-of-type(odd) .card{background:var(--panel)}
+.card h3{margin-bottom:.35em}.card p:last-child{margin-bottom:0}
+
+/* steps */
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:18px}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px}
+ol.steps>li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+ol.steps h3{margin:.35em 0 .3em}
+
+/* code */
+.code{position:relative;margin:10px 0 4px}
+.code pre{margin:0;background:var(--navy);color:#e5e7eb;border:1px solid #232b3b;border-radius:12px;padding:14px 16px;padding-right:84px;line-height:1.55}
+.code pre .c{color:#8a94a6}
+.copy{position:absolute;top:8px;right:8px;min-height:36px;min-width:64px;border-radius:8px;border:1px solid #3b4456;background:var(--navy3);color:#e5e7eb;font:500 13px Inter,sans-serif;cursor:pointer}
+.copy:hover,.copy:focus-visible{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+/* chips + notes */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.chips li{background:var(--soft);color:var(--acc-t);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:500}
+.note{border-inline-start:4px solid var(--warn);background:light-dark(#fffbeb,#2e2410);padding:14px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.note p{margin:0}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:20px 0 8px}
+@media(max-width:860px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.flow div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}
+.flow b{display:block;color:var(--acc-t);font-size:15px}
+dl.faq{margin:0;display:grid;gap:14px}
+dl.faq dt{font-weight:700}dl.faq dd{margin:4px 0 0;color:var(--mute);max-width:80ch}
+footer{background:var(--navy);color:#9ca3af;font-size:14px}
+footer a{color:#a5b4fc}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="brand"><i>D</i>DevContinuity</div>
+      <h1>Every AI coding agent's work, in one place</h1>
+      <p class="lead">DevContinuity collects what Claude Code, Codex, Cursor, Gemini CLI and a dozen other agents do, so you can search it, pick up where an agent stopped, and run a whole team of people and agents from one office.</p>
+      <p class="lead">Use it alone on your own computer, or host it once for your whole company.</p>
+      <div class="paths">
+        <a class="path" href="#personal"><b>Just me</b><span>One command, runs on your computer</span></a>
+        <a class="path" href="#host"><b>My company</b><span>One server, everyone connects to it</span></a>
+      </div>
+    </div>
+    <svg class="sys" viewBox="0 0 640 440" role="img" aria-label="People's computers send their agents' work to the company server over HTTPS. People sign in to the same server in the browser to see the Office, Inbox and Sessions.">
+      <defs>
+        <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2050"/><stop offset="1" stop-color="#131a2e"/></linearGradient>
+        <linearGradient id="rack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#161e2d"/></linearGradient>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b5ff0"/></marker>
+      </defs>
+      <!-- laptops -->
+      <g id="laptops"></g>
+      <!-- arrows to server -->
+      <path d="M150 92 C215 92 210 170 262 182" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <path d="M150 222 L258 222" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <path d="M150 352 C215 352 210 272 262 262" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <text x="204" y="208" fill="#a5b4fc" font-size="12" text-anchor="middle">agent activity</text>
+      <!-- server -->
+      <ellipse cx="342" cy="372" rx="78" ry="10" fill="#000" opacity=".35"/>
+      <rect x="270" y="110" width="144" height="258" rx="14" fill="url(#rack)" stroke="#2c3648"/>
+      <rect x="270" y="110" width="144" height="6" rx="3" fill="#3b4456"/>
+      <text x="342" y="100" fill="#e5e7eb" font-size="13" font-weight="700" text-anchor="middle">ai.yourcompany.com</text>
+      <g id="units"></g>
+      <!-- arrow to browser -->
+      <path d="M418 222 L470 222" stroke="#5b5ff0" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+      <text x="444" y="208" fill="#a5b4fc" font-size="12" text-anchor="middle">sign in</text>
+      <!-- browser -->
+      <rect x="476" y="132" width="156" height="184" rx="10" fill="#111827" stroke="#2c3648"/>
+      <rect x="476" y="132" width="156" height="24" rx="10" fill="#1a2233"/>
+      <circle cx="490" cy="144" r="3.5" fill="#f87171"/><circle cx="502" cy="144" r="3.5" fill="#fbbf24"/><circle cx="514" cy="144" r="3.5" fill="#4ade80"/>
+      <rect x="476" y="156" width="48" height="160" fill="#0d1220"/>
+      <g id="nav"></g>
+      <g id="desks"></g>
+      <text x="554" y="336" fill="#9ca3af" font-size="12" text-anchor="middle">Office · Inbox · Sessions</text>
+    </svg>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#personal">Personal</a><a href="#host">Host a server</a><a href="#setup">First setup</a><a href="#people">People and roles</a><a href="#connect">Connect computers</a><a href="#daily">Daily use</a><a href="#rules">Policies and data</a><a href="#operate">Run the server</a><a href="#help">Troubleshooting</a>
+</nav>
+
+<section id="personal" class="band"><div class="wrap two">
+  <div>
+    <h2>For yourself: one command, nothing to set up</h2>
+    <p>Personal mode runs on your own computer and keeps everything there. It finds the agents you already use and imports their history on the first run; new sessions appear by themselves after that.</p>
+    <p class="mute small">You need Node.js 22.5 or newer and Git.</p>
+    <div class="code"><pre>npm install -g github:ahmadrashed1999/devcontinuity
+devcontinuity</pre></div>
+    <p class="small mute">The first install builds the app once (a few minutes). It then opens <code>http://localhost:3210</code>. Your data lives in <code>~/.devcontinuity</code>; run the install command again to update. On Windows, <code>npm run tray</code> in a source checkout gives a tray icon that starts with Windows.</p>
+  </div>
+  <div>
+    <h3>Agents it reads by itself</h3>
+    <ul class="chips"><li>Claude Code</li><li>Codex CLI</li><li>OpenCode</li><li>Antigravity</li><li>Cline</li><li>Roo Code</li><li>Kilo Code</li><li>Copilot Chat</li><li>Continue</li><li>Aider</li><li>Zed</li></ul>
+    <h3 style="margin-top:22px">Agents you connect once</h3>
+    <p class="small mute">These have no history file to read, so DevContinuity adds a hook. It shows the exact change first and backs up the original file.</p>
+    <div class="code"><pre>devcontinuity connect cursor --yes
+devcontinuity connect gemini-cli --yes
+devcontinuity connect windsurf --yes</pre></div>
+    <p class="small mute">Also Qwen Code, Copilot CLI and Kiro. ChatGPT and Claude.ai exports go in through the <b>Import Center</b>. Anything else can send through the HTTP API, OpenTelemetry or the MCP <code>log_summary</code> tool.</p>
+  </div>
+</div></section>
+
+<section id="host" class="band"><div class="wrap">
+  <h2>For your company: host it on one server in about 10 minutes</h2>
+  <p class="lead">One Linux server runs the database, the app, a background worker and HTTPS. People sign in with their work email or your single sign-on, and their computers send their agents' work to it.</p>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>What you need</h3>
+      <table class="stack"><thead><tr><th>Item</th><th>Details</th></tr></thead><tbody>
+        <tr><td>A Linux server</td><td>2 CPUs, 4 GB memory, 40 GB disk to start. Any cloud (AWS, Azure, Google Cloud, DigitalOcean, Hetzner) or your own. Ubuntu 24.04 works well.</td></tr>
+        <tr><td>Docker</td><td>With the compose plugin: <code>curl -fsSL https://get.docker.com | sh</code></td></tr>
+        <tr><td>Node.js 20+</td><td>Only for the one-time settings script.</td></tr>
+        <tr><td>A DNS name</td><td>For example <code>ai.yourcompany.com</code>, pointing at the server, with ports 80 and 443 open to your people or your VPN.</td></tr>
+        <tr><td>A sign-in method</td><td>An SMTP account for email sign-in links, or single sign-on (Microsoft Entra ID, Okta, Google Workspace, Keycloak).</td></tr>
+      </tbody></table>
+    </div>
+    <ol class="steps">
+      <li><div><h3>Get the code and write the settings</h3>
+        <div class="code"><pre>git clone https://github.com/ahmadrashed1999/devcontinuity.git
+cd devcontinuity
+node scripts/server-env.mjs --domain ai.yourcompany.com --admin you@yourcompany.com</pre></div>
+        <p class="small mute">This writes <code>.env</code> with strong random secrets. It never overwrites an existing one.</p></div></li>
+      <li><div><h3>Choose how people sign in</h3>
+        <p class="small">Open <code>.env</code> and fill in one block: the <code>DEVCONTINUITY_SMTP_*</code> lines for email links, or the <code>DEVCONTINUITY_OIDC_*</code> lines for single sign-on. Register <code>https://ai.yourcompany.com/api/auth/oidc/callback</code> as the redirect URI. For Entra ID, use the single-tenant issuer and set <code>DEVCONTINUITY_OIDC_EMAIL_TRUSTED=1</code>.</p>
+        <p class="small mute">Optional: <code>DEVCONTINUITY_ALLOWED_DOMAINS=yourcompany.com</code> lets everyone with a company email in without an invite.</p></div></li>
+      <li><div><h3>Start it</h3>
+        <div class="code"><pre>docker compose -f docker-compose.prod.yml up -d --build</pre></div>
+        <p class="small mute">Caddy gets the HTTPS certificate by itself. Database changes are applied on every start.</p></div></li>
+      <li><div><h3>Sign in as the admin</h3>
+        <p class="small">Open <code>https://ai.yourcompany.com</code> and sign in with the admin email. The setup wizard opens.</p></div></li>
+    </ol>
+  </div>
+  <div class="note"><p><b>Keep <code>.env</code> secret and backed up.</b> It holds the vault key that encrypts the stored AI provider keys. Without it, those keys cannot be read.</p></div>
+  <div class="three" style="margin-top:24px">
+    <div class="card"><h3>One server</h3><p class="small">The kit above. Best for most companies, up to a few hundred people. Guide: <code>docs/SELF-HOST.md</code>.</p></div>
+    <div class="card"><h3>Larger setup on AWS</h3><p class="small">Terraform in <code>infra/aws</code>: managed Postgres, S3, several web and worker copies, sign-in at the load balancer, agent runs in isolated tasks. Guide: <code>docs/DEPLOY-AWS.md</code>.</p></div>
+    <div class="card"><h3>Just trying it</h3><p class="small"><code>docker compose up --build</code> runs it on <code>localhost:3210</code> with placeholder secrets and no HTTPS. Not for real data.</p></div>
+  </div>
+</div></section>
+
+<section id="setup" class="band"><div class="wrap">
+  <h2>First setup: the wizard walks the admin through it</h2>
+  <p>The <b>Setup</b> page opens after the first admin sign-in, and stays in the sidebar under Admin. Every step can be skipped and done later.</p>
+  <div class="flow">
+    <div><b>Company</b>Name shown in the sidebar and emails.</div>
+    <div><b>Sign-in</b>Shows which methods are configured.</div>
+    <div><b>AI providers</b>Keys for the AI organization, stored encrypted.</div>
+    <div><b>Template</b>Departments and roles, for example a software company.</div>
+    <div><b>People</b>Import everyone from a CSV file.</div>
+    <div><b>Finish</b>Setup is marked complete.</div>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>The people CSV file</h3>
+      <p class="small">One row per person. The manager column takes the manager's email. Departments are matched by name, and new ones are created. The preview shows every change before anything is saved.</p>
+      <div class="code"><pre>name,email,department,title,manager
+Sara Haddad,sara@yourcompany.com,Engineering,Backend Developer,you@yourcompany.com
+Omar Khalil,omar@yourcompany.com,Quality Assurance,QA Engineer,sara@yourcompany.com</pre></div>
+      <p class="small mute">Names are examples. If the manager has an account but no seat in the office yet (often the admin doing the import), the person is still imported with a warning. Give the manager a seat, then import again to link them.</p>
+    </div>
+    <div>
+      <h3>The AI organization</h3>
+      <p class="small">Optional. A "CEO" agent plans requests, and AI workers in each department carry them out in sandboxed Git worktrees, with approval at every step. Turn it on in the wizard or in <b>Settings → Features</b>. A seat in the Virtual Office can be a person or an agent.</p>
+      <h3 style="margin-top:20px">Configuration as a file</h3>
+      <p class="small">Admins can export the whole setup (departments, roles, policies) as YAML, edit it, and see a diff before applying it. Changes made by someone else in the meantime are refused, so nothing is overwritten silently.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="people" class="band"><div class="wrap">
+  <h2>People and roles: everyone sees their own work, managers see their team's</h2>
+  <p>Each person has a level in a department, or company-wide. Agent transcripts are private by default.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Level</th><th>Agent sessions they can read</th><th>Can change things</th><th>Costs and audit</th><th>People and settings</th></tr></thead>
+    <tbody>
+      <tr><td><b>Viewer</b></td><td>Their own</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td><b>Member</b></td><td>Their own</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td><b>Manager</b></td><td>Their own and their departments' people</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td></tr>
+      <tr><td><b>Admin</b></td><td>Everyone's</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+    </tbody></table></div>
+  <div class="three" style="margin-top:24px">
+    <div class="card"><h3>Add people</h3><p class="small">In <b>Settings → People</b> one at a time, by CSV in Setup, or automatically for anyone with an email at an allowed domain. Emails in <code>DEVCONTINUITY_ADMIN_EMAILS</code> become admins on first sign-in.</p></div>
+    <div class="card"><h3>Remove people</h3><p class="small">Disable a person to end all their sign-ins and tokens at once. Admins can also export or delete a person's data there.</p></div>
+    <div class="card"><h3>Approvals go to the right person</h3><p class="small">When an agent needs a decision, it goes to the department's head (a person in its head seat, or its manager), or to the admins if there is none. It lands in their Inbox.</p></div>
+  </div>
+</div></section>
+
+<section id="connect" class="band"><div class="wrap two">
+  <div>
+    <h2>Connect each computer once</h2>
+    <p>After this, every agent on that computer sends its work to the company server, signed as that person.</p>
+    <ol class="steps">
+      <li><div><h3>Create a connector token</h3><p class="small">Sign in, then use the <b>Create my connector token</b> button on the home page, or go to <b>Settings → API tokens</b> and choose kind <b>Connector</b>. The token is shown once; only its hash is stored.</p></div></li>
+      <li><div><h3>Install and connect</h3>
+        <div class="code"><pre>npm install -g github:ahmadrashed1999/devcontinuity
+devcontinuity connect --server https://ai.yourcompany.com</pre></div>
+        <p class="small mute">Paste the token when asked, or pass <code>--token</code>. Needs Node.js 22.5+.</p></div></li>
+    </ol>
+  </div>
+  <div>
+    <h3>Choose what leaves the computer</h3>
+    <table class="stack"><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody>
+      <tr><td><code>--summaries</code></td><td>Sends summaries only, never full transcripts.</td></tr>
+      <tr><td><code>--full</code></td><td>Sends full transcripts, if company policy allows it.</td></tr>
+      <tr><td><code>--private "client-*"</code></td><td>Projects matching the pattern stay on the computer. Separate several with commas.</td></tr>
+    </tbody></table>
+    <p class="small mute" style="margin-top:12px">Known secrets (keys, tokens, passwords) are removed before anything is sent. The admin can set a company-wide limit that a person cannot loosen. <code>devcontinuity disconnect --server</code> undoes it all.</p>
+    <h3 style="margin-top:20px">Agents that run on the server</h3>
+    <p class="small">Agents can also use the server directly through its MCP endpoint <code>/api/mcp</code> with an <b>Agent</b> token: shared project memory, search, tasks, and logging what they did.</p>
+  </div>
+</div></section>
+
+<section id="daily" class="band"><div class="wrap">
+  <h2>Daily use: find anything an agent did, and carry on from there</h2>
+  <div class="three" style="margin-top:20px" id="pages"></div>
+  <h3 style="margin-top:28px">From the terminal</h3>
+  <div class="code"><pre>devcontinuity search "payment webhook"
+devcontinuity resume --project my-app --agent codex   <span class="c"># briefing to continue in another agent</span>
+devcontinuity handoff --project my-app --drop-in      <span class="c"># writes RESUME.md into the repo</span>
+devcontinuity agents                                  <span class="c"># what is connected and what it logged</span></pre></div>
+</div></section>
+
+<section id="rules" class="band"><div class="wrap two">
+  <div>
+    <h2>Policies and data: the admin decides the limits</h2>
+    <h3>Company policies</h3>
+    <p class="small">In Setup: which agents people may use, how much an AI worker may do without asking, a monthly budget per department, and a kill switch per department that stops its agents at once. The red <b>Stop all</b> button in the header stops every agent.</p>
+    <h3>Data retention</h3>
+    <p class="small">In <b>Settings → Data and retention</b>: how many days to keep session transcripts, finished agent runs, and the audit trail. Empty means forever, the default. The worker removes older data every 15 minutes, in small batches. Records of deleted people and of retention changes are always kept.</p>
+  </div>
+  <div>
+    <h3>Security</h3>
+    <ul class="small" style="padding-inline-start:18px;margin:0">
+      <li>The server answers only on its own host name, always over HTTPS. Only Caddy has open ports.</li>
+      <li>Sign-in sessions last 30 days and end on sign-out. Sign-in links work once and expire after 15 minutes.</li>
+      <li>AI provider keys are encrypted with the vault key from <code>.env</code>.</li>
+      <li>Every admin action is in the audit trail (<b>Activity</b>).</li>
+      <li><code>DEVCONTINUITY_API_TOKEN</code> is a break-glass admin token for emergencies. Treat it as a password.</li>
+    </ul>
+    <p class="small mute" style="margin-top:12px">More in <code>docs/SECURITY-OVERVIEW.md</code> and <code>docs/RUNBOOK.md</code>.</p>
+  </div>
+</div></section>
+
+<section id="operate" class="band"><div class="wrap">
+  <h2>Run the server: five commands cover it</h2>
+  <p class="mute small">Run them in the <code>devcontinuity</code> folder on the server.</p>
+  <div id="ops"></div>
+  <div class="note"><p>Back up the database and <code>.env</code> every day, and keep a copy off the server.</p></div>
+</div></section>
+
+<section id="help" class="band"><div class="wrap">
+  <h2>Troubleshooting</h2>
+  <dl class="faq" id="faq"></dl>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Code and full documentation: <a href="https://github.com/ahmadrashed1999/devcontinuity">github.com/ahmadrashed1999/devcontinuity</a>. In the repository: <code>docs/SELF-HOST.md</code>, <code>docs/DEPLOY-AWS.md</code>, <code>docs/USAGE.md</code>, <code>docs/RUNBOOK.md</code>.</p>
+  <p style="margin:0">The interface is also available in Arabic: use the language button in the top bar.</p>
+</div></footer>
+
+<script>
+{
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // diagram: laptops (example names)
+  const people = [['Sara', 'Claude Code', 30], ['Omar', 'Codex', 160], ['Lina', 'Cursor', 290]];
+  document.getElementById('laptops').innerHTML = people.map(([n, a, y]) => `
+    <ellipse cx="80" cy="${y + 112}" rx="70" ry="6" fill="#000" opacity=".3"/>
+    <rect x="24" y="${y + 20}" width="112" height="72" rx="7" fill="#2c3648"/>
+    <rect x="30" y="${y + 26}" width="100" height="60" rx="4" fill="url(#scr)"/>
+    <rect x="38" y="${y + 36}" width="44" height="5" rx="2" fill="#5b5ff0"/>
+    <rect x="38" y="${y + 47}" width="78" height="4" rx="2" fill="#3b4456"/>
+    <rect x="38" y="${y + 56}" width="62" height="4" rx="2" fill="#3b4456"/>
+    <rect x="38" y="${y + 65}" width="70" height="4" rx="2" fill="#3b4456"/>
+    <path d="M14 ${y + 92} H146 L140 ${y + 104} H20 Z" fill="#3b4456"/>
+    <path d="M14 ${y + 92} H146" stroke="#6b7789" stroke-width="1.5"/>
+    <text x="80" y="${y + 12}" fill="#e5e7eb" font-size="13" font-weight="600" text-anchor="middle">${n} · ${a}</text>`).join('');
+
+  const units = [['Caddy', 'HTTPS', 132], ['Web app', 'port 3210', 192], ['Worker', 'jobs, retention', 252], ['Postgres', 'database', 312]];
+  document.getElementById('units').innerHTML = units.map(([t, s, y]) => `
+    <rect x="282" y="${y}" width="120" height="48" rx="8" fill="#0d1220" stroke="#2c3648"/>
+    <circle class="dot" cx="296" cy="${y + 24}" r="4" fill="#4ade80"/>
+    <text x="308" y="${y + 21}" fill="#e5e7eb" font-size="13" font-weight="600">${t}</text>
+    <text x="308" y="${y + 37}" fill="#9ca3af" font-size="11">${s}</text>`).join('');
+
+  document.getElementById('nav').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="484" y="${168 + i * 22}" width="${i === 0 ? 32 : 26}" height="6" rx="3" fill="${i === 0 ? '#5b5ff0' : '#3b4456'}"/>`).join('');
+  const desks = [[536, 172, '#5b5ff0'], [580, 172, '#4ade80'], [536, 222, '#fbbf24'], [580, 222, '#5b5ff0'], [536, 272, '#4ade80'], [580, 272, '#f87171']];
+  document.getElementById('desks').innerHTML = desks.map(([x, y, c]) => `
+    <rect x="${x}" y="${y + 18}" width="36" height="14" rx="3" fill="#2c3648"/>
+    <circle cx="${x + 18}" cy="${y + 10}" r="8" fill="${c}"/>`).join('');
+
+  const pages = [
+    ['Home', 'What every agent did today. On a new company server it shows the two connect commands.'],
+    ['Sessions and Search', 'Every agent session with its prompts, tool calls and changed files. Search across all of them at once.'],
+    ['Continue', 'When an agent hits its limit, a briefing that lets another agent carry on where it stopped.'],
+    ['Virtual Office', 'Departments as floors, each seat a person or an agent, live status. Move around with W A S D, in 2D or 3D.'],
+    ['Inbox', 'What waits for you: decisions, reviews, tasks and mentions from people and agents.'],
+    ['Orders and Tasks', 'Give the AI organization a request, follow it through plan, work and review.'],
+    ['Costs', 'Token use and money per agent, person and department. Managers and admins.'],
+    ['Activity', 'The audit trail of who did what and when.'],
+    ['Settings', 'Your tokens, connector and notifications (Slack, Teams, email). Admins: people, sign-in, data.']
+  ];
+  document.getElementById('pages').innerHTML = pages.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></div>`).join('');
+
+  const dc = 'docker compose -f docker-compose.prod.yml';
+  const ops = [
+    ['See what is running', `${dc} ps`],
+    ['Read the logs', `${dc} logs -f web worker`],
+    ['Apply a change to .env', `${dc} up -d`],
+    ['Update to the latest version', `git pull && ${dc} up -d --build`],
+    ['Back up the database', `${dc} exec -T db pg_dump -U devcontinuity -Fc devcontinuity > backup-$(date +%F).dump`],
+    ['Restore a backup', `${dc} exec -T db pg_restore -U devcontinuity -d devcontinuity --clean < backup.dump`]
+  ];
+  document.getElementById('ops').innerHTML = ops.map(([t, c]) => `<h3 style="margin:18px 0 0">${esc(t)}</h3><div class="code"><pre>${esc(c)}</pre></div>`).join('');
+
+  const faq = [
+    ['"Unknown host name"', 'The address in the browser is not the domain in .env. Use exactly https://ai.yourcompany.com.'],
+    ['No HTTPS certificate', 'The DNS name must point at this server, with ports 80 and 443 open, before the first start. The reason is in: docker compose -f docker-compose.prod.yml logs caddy'],
+    ['The sign-in email never arrives', 'Check the SMTP lines in .env, then the web logs. The person must be invited, listed in DEVCONTINUITY_ADMIN_EMAILS, or have an email at an allowed domain.'],
+    ['"Ask an admin to invite you"', 'An admin adds the person in Settings → People, or by CSV in Setup.'],
+    ['A person sees no sessions', 'Their computer is not connected yet, or they connected with another person\'s token. Run devcontinuity connect --server again with their own connector token.'],
+    ['An agent does not show up', 'Run devcontinuity agents on that computer. Hook-based agents (Cursor, Gemini CLI, Windsurf) need devcontinuity connect <agent> --yes once.'],
+    ['Stored AI keys stopped working', 'The vault key in .env changed. Restore the original .env from your backup.']
+  ];
+  document.getElementById('faq').innerHTML = faq.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('');
+
+  for (const box of document.querySelectorAll('.code')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      const text = [...box.querySelector('pre').childNodes].filter((n) => !(n.classList && n.classList.contains('c'))).map((n) => n.textContent).join('').replace(/[ \t]+$/gm, '');
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+    box.appendChild(b);
+  }
+}
+</script>
+</body>
+</html>
