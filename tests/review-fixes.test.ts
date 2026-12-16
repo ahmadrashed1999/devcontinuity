@@ -225,6 +225,8 @@ describe('sign-in hardening', () => {
     const page = await dispatch('GET', new NextRequest(`http://localhost/api/auth/magic/verify?token=${token}`), params);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('method="post"');
+    // no-referrer would make the browser post with Origin: null, which the proxy rejects as cross-origin.
+    expect(page.headers.get('referrer-policy')).toBe('same-origin');
     expect(
       (
         await prisma().magicLinkToken.findFirstOrThrow({

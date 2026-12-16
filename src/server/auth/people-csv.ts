@@ -303,15 +303,12 @@ export async function importPeopleCsv(input: { csv: string; dryRun?: boolean }):
         const role = roles.find((r) => r.kind === 'human' && r.userId === managerUserId);
         managerRoleKey = role?.key ?? null;
       }
-      if (!managerRoleKey) {
-        p.row.errors.push(`Manager ${p.managerRaw} has no human seat yet.`);
-        p.row.action = 'error';
-        continue;
-      }
+      // Usually the admin doing the import: they have an account but no seat. Import the person anyway.
+      if (!managerRoleKey) p.row.warnings.push(`Manager ${p.managerRaw} has no seat in the office yet, so no reporting line is set. Give them a seat, then import again to link it.`);
     }
     p.managerUserId = managerUserId;
     // Stash the resolved manager role key on the plan row for apply; compare against existing role.
-    (p as typeof p & { managerRoleKey?: string }).managerRoleKey = managerRoleKey;
+    (p as typeof p & { managerRoleKey?: string }).managerRoleKey = managerRoleKey ?? undefined;
     if (p.existingRole) {
       p.roleAction = p.existingRole.title !== p.title || p.existingRole.reportsToKey !== managerRoleKey ? 'update' : 'unchanged';
     } else {

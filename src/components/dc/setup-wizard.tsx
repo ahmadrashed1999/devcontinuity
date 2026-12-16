@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Check, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 
 export function SetupWizard({ projects, aiOrg: initialAiOrg }: { projects: { id: string; name: string }[]; aiOrg: boolean }) {
   const { t } = useT();
+  const router = useRouter();
   const [state, setState] = useState<SetupState | null>(null);
   const [step, setStep] = useState(0);
   const [companyName, setCompanyName] = useState('');
@@ -50,8 +52,9 @@ export function SetupWizard({ projects, aiOrg: initialAiOrg }: { projects: { id:
   const save = useCallback(async (patch: Record<string, unknown>) => {
     const s = await api<SetupState>('setup', { method: 'PUT', json: patch });
     apply(s);
+    router.refresh(); // the sidebar shows the company name and, once on, the Organization section
     return s;
-  }, []);
+  }, [router]);
 
   if (!state) {
     return (
@@ -107,6 +110,7 @@ export function SetupWizard({ projects, aiOrg: initialAiOrg }: { projects: { id:
       await api('features', { method: 'PUT', json: { aiOrg: true } });
       setAiOrg(true);
       setState((s) => (s ? { ...s, org: { ...s.org, aiOrg: true } } : s));
+      router.refresh();
     } catch (e) {
       setErr((e as Error).message);
     } finally {

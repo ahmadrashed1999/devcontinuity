@@ -5,6 +5,9 @@ import { serverMode } from '@/server/config';
 import { oidcConfigured } from '@/server/auth/oidc';
 import { smtpConfigured } from '@/server/auth/magic';
 import { ensureDb, getSetting } from '@/server/db';
+import { pageTitle } from '@/lib/server-i18n';
+
+export const generateMetadata = pageTitle('signIn');
 
 export const dynamic = 'force-dynamic';
 

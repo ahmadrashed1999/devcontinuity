@@ -200,7 +200,7 @@ AI provider keys are entered in **Settings → AI providers** as in personal mod
 docker compose up --build
 ```
 
-This starts Postgres, the web app and one worker, and serves `http://localhost:3210` with placeholder secrets and no single sign-on. It is for trying server mode, not for real data.
+This starts Postgres, the web app and one worker, and serves `http://localhost:3210` with placeholder secrets and no single sign-on. It is for trying server mode, not for real data. To run a real company server on one machine without AWS, follow [SELF-HOST.md](SELF-HOST.md).
 
 ## Logs, metrics, rate limits and retention
 

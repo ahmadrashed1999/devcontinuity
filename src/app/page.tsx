@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { ArrowRightLeft, ChevronRight, Plug, Upload } from 'lucide-react';
+import { ArrowRightLeft, ChevronRight, KeyRound, Plug, Upload } from 'lucide-react';
+import { headers } from 'next/headers';
 import { AgentBadge, EndStatePill, Empty, LinkButton, PageHeader, Panel, Sparkline, Stat } from '@/components/dc/ui';
 import { ensureDb, prisma } from '@/server/db';
 import { AGENT_COLORS, ago, fmtNum } from '@/lib/format';
 import { getT, pageTitle } from '@/lib/server-i18n';
 import { LimitHandoffs } from '@/components/dc/limit-handoff';
 import { pendingLimitHandoffs } from '@/server/handoff/limit';
+import { serverMode } from '@/server/config';
 
 export const generateMetadata = pageTitle('dashboard');
 
@@ -42,6 +44,20 @@ export default async function Overview({ searchParams }: PageProps<'/'>) {
     db.setting.findUnique({ where: { key: 'lastAutoSync' } }),
   ]);
   const limits = total ? await pendingLimitHandoffs() : [];
+
+  if (total === 0 && serverMode()) {
+    // Server mode has no local agent folders to import: people connect their own computers.
+    const origin = process.env.DEVCONTINUITY_PUBLIC_URL?.trim().replace(/\/$/, '') || `https://${(await headers()).get('host') ?? 'your-server'}`;
+    return (
+      <div>
+        <PageHeader title={t.dashboard} subtitle={t.overviewSubtitle} />
+        <Empty action={<LinkButton href="/settings?tab=tokens&kind=connector" variant="primary"><KeyRound className="size-4" /> {t.serverFirstToken}</LinkButton>}>
+          <p>{t.serverFirst}</p>
+          <pre dir="ltr" className="mx-auto mt-3 max-w-xl overflow-x-auto rounded-lg border border-border bg-sunken p-3 text-start font-mono text-xs text-foreground">{`npm install -g github:ahmadrashed1999/devcontinuity\ndevcontinuity connect --server ${origin}`}</pre>
+        </Empty>
+      </div>
+    );
+  }
 
   if (total === 0) {
     return (

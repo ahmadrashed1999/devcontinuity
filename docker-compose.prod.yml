@@ -1,0 +1,84 @@
+# DevContinuity company server on ONE Linux machine (any cloud VM or your own server):
+# Postgres + web + background worker + Caddy, which gets and renews the HTTPS certificate itself.
+#
+#   1. Point a DNS name (for example ai.yourcompany.com) at this machine; open ports 80 and 443.
+#   2. node scripts/server-env.mjs --domain ai.yourcompany.com --admin you@yourcompany.com
+#      (writes .env with strong random secrets; then add SMTP or single sign-on to it)
+#   3. docker compose -f docker-compose.prod.yml up -d --build
+#
+# Full guide: docs/SELF-HOST.md. For AWS with load balancer sign-in, see infra/aws and docs/DEPLOY-AWS.md.
+
+name: devcontinuity
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile.server
+  image: devcontinuity-server
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://devcontinuity:${POSTGRES_PASSWORD:?run scripts/server-env.mjs first}@db:5432/devcontinuity
+    DEVCONTINUITY_PUBLIC_HOST: ${DEVCONTINUITY_DOMAIN:?run scripts/server-env.mjs first}
+    DEVCONTINUITY_PUBLIC_URL: https://${DEVCONTINUITY_DOMAIN}
+  volumes:
+    - data:/data
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: devcontinuity
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: devcontinuity
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devcontinuity"]
+      interval: 5s
+      retries: 20
+
+  # Not published: only Caddy reaches it, over the internal network.
+  web:
+    <<: *app
+
+  worker:
+    <<: *app
+    command: ["node", "node_modules/tsx/dist/cli.mjs", "scripts/orchestrator.ts"]
+    environment:
+      DATABASE_URL: postgresql://devcontinuity:${POSTGRES_PASSWORD}@db:5432/devcontinuity
+      DEVCONTINUITY_PUBLIC_HOST: ${DEVCONTINUITY_DOMAIN}
+      DEVCONTINUITY_PUBLIC_URL: https://${DEVCONTINUITY_DOMAIN}
+      DEVCONTINUITY_SERVICE: worker
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DEVCONTINUITY_DOMAIN: ${DEVCONTINUITY_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  data:
+  pgdata:
+  caddy_data:
+  caddy_config:

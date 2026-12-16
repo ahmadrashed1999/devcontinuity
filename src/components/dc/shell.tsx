@@ -164,7 +164,8 @@ export function Shell({ t, lang, theme, aiOrg, demo = false, auth = null, perms 
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e border-border bg-sunken lg:flex">
         <div className="px-5 py-4">{brand}</div>
         {sidebar}
-        <div className="border-t border-border p-3 text-xs text-subtle">{t.footerNote}</div>
+        {/* "Local-first" is only true for the desktop app. */}
+        {!server && <div className="border-t border-border p-3 text-xs text-subtle">{t.footerNote}</div>}
       </aside>
 
       {/* Mobile menu */}

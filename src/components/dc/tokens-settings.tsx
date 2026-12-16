@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Check, Copy, KeyRound, Loader2, Plus } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,7 +30,9 @@ export function ApiTokensSettings() {
   const [breakglass, setBreakglass] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState('user');
+  // ?kind=connector: the home page's "Create my connector token" button.
+  const wanted = useSearchParams().get('kind');
+  const [kind, setKind] = useState(wanted === 'connector' || wanted === 'agent' ? wanted : 'user');
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<string | null>(null);

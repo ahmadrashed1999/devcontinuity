@@ -1,10 +1,12 @@
 import { PageHeader } from '@/components/dc/ui';
 import { InboxClient, type InboxClientData } from '@/components/dc/inbox-client';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { getPageAuth } from '@/server/auth/page-auth';
 import { ensureDb } from '@/server/db';
 import { emptyInbox, getInbox } from '@/server/inbox';
 import { serverMode } from '@/server/config';
+
+export const generateMetadata = pageTitle('inbox');
 
 export const dynamic = 'force-dynamic';
 

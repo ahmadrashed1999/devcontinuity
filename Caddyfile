@@ -1,0 +1,5 @@
+# Used by docker-compose.prod.yml. Caddy gets and renews the HTTPS certificate for the domain by itself.
+{$DEVCONTINUITY_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3210
+}
