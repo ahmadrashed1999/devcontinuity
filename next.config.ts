@@ -21,7 +21,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // same-origin, not no-referrer: no-referrer makes HTML form posts send "Origin: null", which the proxy rejects.
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
     ];

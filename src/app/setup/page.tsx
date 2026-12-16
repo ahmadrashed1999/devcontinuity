@@ -4,10 +4,12 @@ import { TemplatesPanel } from '@/components/dc/templates-panel';
 import { RoleCatalog } from '@/components/dc/role-catalog';
 import { ConfigFileSettings } from '@/components/dc/config-file-settings';
 import { CompanyPolicies } from '@/components/dc/company-policies';
-import { getT } from '@/lib/server-i18n';
+import { getT, pageTitle } from '@/lib/server-i18n';
 import { getPageAuth } from '@/server/auth/page-auth';
 import { ensureDb, prisma } from '@/server/db';
 import { aiOrgEnabled } from '@/server/features';
+
+export const generateMetadata = pageTitle('setup');
 
 export const dynamic = 'force-dynamic';
 

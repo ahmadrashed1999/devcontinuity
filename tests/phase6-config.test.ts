@@ -131,6 +131,17 @@ describe('CSV people import', () => {
     expect(api.status).toBe(200);
     expect(((await api.json()) as { ok: boolean }).ok).toBe(true);
   });
+
+  it('imports people whose manager has an account but no seat (the admin doing the import), with a warning', async () => {
+    const { importPeopleCsv } = await import('@/server/auth/people-csv');
+    const { prisma } = await import('@/server/db');
+    await prisma().user.create({ data: { email: 'boss.noseat@example.com', name: 'Boss', status: 'active' } });
+    const res = await importPeopleCsv({ csv: 'name,email,department,title,manager\nSara,sara.noseat@example.com,Marketing,Writer,boss.noseat@example.com' });
+    expect(res.ok).toBe(true);
+    expect(res.rows[0].warnings.join(' ')).toContain('no seat');
+    const sara = await prisma().user.findUniqueOrThrow({ where: { email: 'sara.noseat@example.com' } });
+    expect((await prisma().role.findFirstOrThrow({ where: { userId: sara.id, kind: 'human' } })).reportsToKey).toBeNull();
+  });
 });
 
 describe('role catalog, templates and company policies', () => {

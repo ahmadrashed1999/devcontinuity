@@ -115,7 +115,7 @@ export const authRoutes: Route[] = [
   ['GET', 'auth/magic/verify', async (req) => {
     if (!serverMode()) return redirect('/');
     return new Response(magicConfirmPage(req.nextUrl.searchParams.get('token') ?? ''), {
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' },
     });
   }, { action: 'public' }],
   // Email magic link: single-use, 15-minute token, posted by the confirm page.

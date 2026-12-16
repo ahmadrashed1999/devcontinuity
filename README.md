@@ -277,9 +277,21 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 
 An experimental module where a "CEO" agent plans your requests and AI workers carry them out in sandbox Git worktrees, with your approval at every step. It is off by default; turn it on in **Settings → Features**. It lives in its own module ([src/modules/org](src/modules/org/README.md)); while it is off its pages and API answer 404, and its data is kept.
 
-## Company server (AWS)
+## Company server
 
-Companies can run DevContinuity as a shared server in their own AWS account: Postgres, S3, any
+Any company can host DevContinuity for its people on one Linux server in about 10 minutes:
+
+```sh
+git clone https://github.com/ahmadrashed1999/devcontinuity.git && cd devcontinuity
+node scripts/server-env.mjs --domain ai.yourcompany.com --admin you@yourcompany.com
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+This runs Postgres, the app, a background worker and automatic HTTPS. See
+[docs/SELF-HOST.md](docs/SELF-HOST.md) for sign-in, connecting people's computers, updates and
+backups. For a larger setup in your own AWS account, see [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+
+Companies can also run DevContinuity as a shared server in their own AWS account: Postgres, S3, any
 number of web and worker copies, and per-person accounts with single sign-on (Microsoft Entra ID,
 Okta or Google Workspace at the load balancer, app-level OIDC, or email magic links). People have
 department-level roles (Admin, Manager, Member, Viewer), personal API tokens that can be revoked,
@@ -295,7 +307,7 @@ CSV people import), a role catalog, organization templates, a versioned YAML con
 with dry-run diff before applying, and company policies (allowed agents, autonomy limits,
 department budgets and per-department kill switches).
 Personal mode stays exactly as it is. See
-[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine.
+[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); `docker compose up --build` tries it on one machine (not for real data).
 
 ## Hosted demo
 
