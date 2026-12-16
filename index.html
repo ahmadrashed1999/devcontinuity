@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevContinuity: one log for every AI coding agent</title>
+<meta name="description" content="DevContinuity collects what every AI coding agent did into one searchable, local timeline, and lets any agent continue where another stopped.">
+<meta property="og:title" content="DevContinuity: one log for every AI coding agent">
+<meta property="og:description" content="DevContinuity collects what every AI coding agent did into one searchable, local timeline, and lets any agent continue where another stopped.">
+<meta property="og:image" content="images/overview.png">
+<link rel="alternate" hreflang="en" href="">
+<link rel="alternate" hreflang="ar" href="ar/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;src:url("fonts/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("fonts/geist-mono-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Tajawal;src:url("fonts/tajawal-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;src:url("fonts/tajawal-500.woff2") format("woff2");font-weight:500 600;font-display:swap;unicode-range:U+0600-06FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Tajawal;src:url("fonts/tajawal-700.woff2") format("woff2");font-weight:700 900;font-display:swap;unicode-range:U+0600-06FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+html{scroll-behavior:smooth}section[id]{scroll-margin-top:76px}
+a:focus-visible,.btn:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (max-width:640px){h1{font-size:40px!important;line-height:48px!important}.h2{font-size:30px!important;line-height:38px!important}.sec{padding:64px 0!important}header nav{display:none!important}}
+body{margin:0;background:#0b0f19}
+a{color:#a5b4fc}a:hover{color:#c7d2fe}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.sec{padding:96px 0;border-top:1px solid #232b3b}
+.eyebrow{font:600 13px/18px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc;margin:0 0 12px}
+.h2{font:700 40px/48px Inter,sans-serif;letter-spacing:-.02em;margin:0 0 16px;color:#f8fafc}
+.lead{font:400 18px/28px Inter,sans-serif;color:#cbd5e1;margin:0;max-width:720px}
+.card{background:#111827;border:1px solid #232b3b;border-radius:14px;padding:24px;box-sizing:border-box}
+.shot{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #232b3b}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.hex{width:36px;height:36px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);font:700 12px Inter,sans-serif;color:#0b0f19}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:8px;font:600 15px Inter,sans-serif;text-decoration:none;box-sizing:border-box}
+</style>
+</head>
+<body>
+
+<div style="background:#0b0f19;color:#e5e7eb;font:400 16px/26px Inter,system-ui,sans-serif;min-height:100vh">
+
+<header style="position:sticky;top:0;z-index:5;background:rgba(11,15,25,.92);border-bottom:1px solid #232b3b;backdrop-filter:blur(8px)">
+<div class="wrap" style="display:flex;align-items:center;gap:24px;min-height:68px;flex-wrap:wrap">
+<a href="#top" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#f8fafc;font:700 18px Inter,sans-serif">
+<span style="width:34px;height:34px;border-radius:9px;background:#5b5ff0;color:#fff;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" style="width:19px;height:19px" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"></path></svg></span>DevContinuity</a>
+<nav aria-label="Sections" style="display:flex;gap:22px;flex-wrap:wrap;flex:1;font:500 14px Inter,sans-serif">
+<a href="#features" style="color:#cbd5e1;text-decoration:none">Features</a>
+<a href="#agents" style="color:#cbd5e1;text-decoration:none">Agents</a>
+<a href="#company" style="color:#cbd5e1;text-decoration:none">For companies</a>
+<a href="#companion" style="color:#cbd5e1;text-decoration:none">Companion app</a>
+<a href="#security" style="color:#cbd5e1;text-decoration:none">Security</a>
+<a href="#start" style="color:#cbd5e1;text-decoration:none">Get started</a>
+</nav>
+<a href="ar/" lang="ar" style="color:#cbd5e1;text-decoration:none;font:500 15px Tajawal,Inter,sans-serif;min-height:44px;display:inline-flex;align-items:center">العربية</a>
+<a class="btn" href="https://github.com/ahmadrashed1999/devcontinuity" style="min-height:40px;padding:0 16px;border:1px solid #6b7789;color:#e5e7eb"><svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>GitHub</a>
+</div>
+</header>
+
+<section id="top" style="padding:88px 0 72px">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 460px;min-width:0">
+<p style="display:inline-flex;align-items:center;gap:8px;margin:0 0 24px;padding:6px 12px;border-radius:9999px;background:#1e2050;color:#a5b4fc;font:500 13px Inter,sans-serif">Open source · MIT · Windows, macOS, Linux</p>
+<h1 style="margin:0 0 20px;font:800 60px/66px Inter,sans-serif;letter-spacing:-.03em;color:#f8fafc">One log for every AI coding agent.</h1>
+<p class="lead" style="font-size:20px;line-height:31px;margin-bottom:32px">Claude Code in the morning, Codex after lunch, Cursor for the UI. DevContinuity collects what every agent did into one searchable timeline on your own machine, and lets any agent pick up where another one stopped.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px">
+<a class="btn" href="#start" style="background:#5b5ff0;color:#fff">Install in one command</a>
+<a class="btn" href="#video" style="border:1px solid #6b7789;color:#e5e7eb"><svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"></path></svg>Watch the 2-minute video</a>
+</div>
+<div class="mono" style="display:flex;align-items:center;gap:12px;background:#0d1220;border:1px solid #232b3b;border-radius:10px;padding:14px 18px;font-size:14px;color:#cbd5e1;max-width:560px" dir="ltr"><span style="color:#8a94a6">$</span>npm install -g github:ahmadrashed1999/devcontinuity</div>
+</div>
+<div style="flex:1 1 560px;min-width:0">
+<img class="shot" src="images/overview.png" width="1440" height="1040" alt="DevContinuity Overview: activity per agent, latest sessions and what needs attention" style="box-shadow:0 24px 64px rgba(0,0,0,.45)">
+</div>
+</div>
+</section>
+
+<section aria-label="In numbers" style="border-top:1px solid #232b3b;background:#0d1220">
+<div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;padding-top:36px;padding-bottom:36px">
+<div><div style="font:800 36px/44px Inter,sans-serif;color:#f8fafc">19+</div><div style="color:#9ca3af;font-size:15px">AI agents captured</div></div>
+<div><div style="font:800 36px/44px Inter,sans-serif;color:#f8fafc">100%</div><div style="color:#9ca3af;font-size:15px">on your machine, no telemetry</div></div>
+<div><div style="font:800 36px/44px Inter,sans-serif;color:#f8fafc">1 click</div><div style="color:#9ca3af;font-size:15px">to continue in another agent</div></div>
+<div><div style="font:800 36px/44px Inter,sans-serif;color:#f8fafc">10 min</div><div style="color:#9ca3af;font-size:15px">to host it for a company</div></div>
+</div>
+</section>
+
+<section id="features" class="sec">
+<div class="wrap">
+<p class="eyebrow">What it does</p>
+<h2 class="h2">Your agents stop working in the dark.</h2>
+<p class="lead" style="margin-bottom:48px">Each agent keeps its history in its own place and format, and none of them knows what the others did. DevContinuity reads all of it, never changes it, and turns it into one picture.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px">
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Every agent, one timeline</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Claude Code, Codex, Cursor, Copilot, Gemini CLI and more, in one searchable history on your own machine.</p>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Hit a limit? Keep going</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">When an agent stops on its usage limit, one click continues the same work in another agent.</p>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 21h6"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Shared memory</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">The project_context MCP tool tells any agent what the others did in this folder.</p>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h10a2 2 0 0 1 2 2v12M4 8h10a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2z"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Continue anywhere</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">A ready-to-paste briefing: last request, last answer, changed files, errors and Git state.</p>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Trust, but verify</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Agent &quot;I'm done&quot; claims are checked against recorded edits, your files and Git.</p>
+</div>
+
+<div class="card" style="display:flex;flex-direction:column;gap:12px">
+<span style="width:44px;height:44px;border-radius:10px;background:#1e2050;color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"></path></svg></span>
+<h3 style="margin:0;font:600 19px/26px Inter,sans-serif;color:#f8fafc">Search everything</h3>
+<p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Full-text search over every prompt, answer, tool call, command and error, in any language.</p>
+</div>
+
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="limit-h">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 420px;min-width:0">
+<p class="eyebrow">Hit a limit? Keep going</p>
+<h2 id="limit-h" class="h2">When one agent stops, the next one continues.</h2>
+<p class="lead" style="margin-bottom:28px">When a session stops on a usage, rate or billing limit, DevContinuity tells you and offers to continue the same work in another agent, with a briefing you review first.</p>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px">
+<li style="display:flex;gap:14px"><span style="width:32px;height:32px;border-radius:9999px;background:#5b5ff0;color:#fff;font:700 14px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">1</span><span><strong style="color:#f8fafc">Claude Code hits its limit.</strong> A notification and a card on the Overview: "Continue in Codex".</span></li>
+<li style="display:flex;gap:14px"><span style="width:32px;height:32px;border-radius:9999px;background:#5b5ff0;color:#fff;font:700 14px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">2</span><span><strong style="color:#f8fafc">Review the briefing.</strong> Last request, files changed, errors and Git state. Secrets, e-mails and home paths are highlighted and redacted.</span></li>
+<li style="display:flex;gap:14px"><span style="width:32px;height:32px;border-radius:9999px;background:#5b5ff0;color:#fff;font:700 14px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">3</span><span><strong style="color:#f8fafc">Codex picks it up.</strong> It opens in the project folder, and its session lands in the same log.</span></li>
+</ol>
+</div>
+<div style="flex:1 1 560px;min-width:0"><img loading="lazy" class="shot" src="images/demo.gif" width="960" height="600" alt="Claude Code hits its limit, you review the briefing, and Codex continues the work"></div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="mem-h">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 420px;min-width:0">
+<p class="eyebrow">Shared memory over MCP</p>
+<h2 id="mem-h" class="h2">Every agent knows what the others did.</h2>
+<p class="lead" style="margin-bottom:20px">Connect an agent and it gets DevContinuity's MCP server. One call to <span class="mono" style="color:#e5e7eb">project_context</span> returns, per agent, what was asked, how each session ended, open tasks, the last errors and recently changed files, in a few kilobytes.</p>
+<p style="margin:0;color:#9ca3af;font-size:15px">Also: <span class="mono">get_resume_briefing</span>, <span class="mono">search_history</span>, <span class="mono">list_sessions</span>, <span class="mono">log_summary</span>. Sync one rules file to CLAUDE.md, AGENTS.md, GEMINI.md and Cursor rules.</p>
+</div>
+<div style="flex:1 1 560px;min-width:0">
+<pre class="mono" dir="ltr" style="margin:0;background:#0d1220;border:1px solid #232b3b;border-radius:14px;padding:24px;font-size:13.5px;line-height:22px;color:#cbd5e1;overflow-x:auto;white-space:pre"><span style="color:#a5b4fc">project_context</span> { directory: "/work/acme-shop-api" }
+
+<span style="color:#f8fafc;font-weight:500"># Shared memory: acme-shop-api</span>
+## What each agent did
+### Claude Code (9 sessions)
+- 2026-11-18 19:31 · <span style="color:#fbbf24">error</span> · Add rate limiting to checkout
+  stopped because: You've hit your session limit
+### Codex (3 sessions)
+- 2026-11-18 19:56 · <span style="color:#4ade80">finished</span> · Rate limiting for checkout
+## Open tasks
+## Last errors
+## Files changed recently</pre>
+</div>
+</div>
+</section>
+
+<section id="agents" class="sec" style="background:#0d1220">
+<div class="wrap">
+<p class="eyebrow">Supported agents</p>
+<h2 class="h2">Works with the agents you already use.</h2>
+<p class="lead" style="margin-bottom:40px">Most are captured automatically from their own history files. The rest connect with one previewed, reversible command, and anything that can send an HTTP request can log too.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#fdba74">CC</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Claude Code</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic, with sub-agents</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#6ee7b7">CO</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Codex CLI</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#7dd3fc">CU</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Cursor</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Hooks, one command</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#93c5fd">GC</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Gemini CLI</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Hooks + OpenTelemetry</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#c4b5fd">GH</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">GitHub Copilot Chat</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic, every VS Code editor</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#f9a8d4">AG</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Antigravity</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#5eead4">WS</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Windsurf</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Hooks, one command</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#bef264">OC</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">OpenCode</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#fcd34d">CL</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Cline</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#fdba74">RC</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Roo Code</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#a5b4fc">KC</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Kilo Code</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#5eead4">CN</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Continue</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#bef264">AI</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Aider</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic for known projects</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#7dd3fc">ZD</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Zed</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Automatic, experimental</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#c4b5fd">QW</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Qwen Code</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Hooks, experimental</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#f9a8d4">CP</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Copilot CLI</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">MCP + hooks, experimental</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#fcd34d">KI</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Kiro</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">MCP + hooks, experimental</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#6ee7b7">GP</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">ChatGPT</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Import your data export</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#fdba74">CA</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Claude.ai</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">Import your data export</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;background:#111827;border:1px solid #232b3b;border-radius:12px;padding:12px 14px">
+<span class="hex" style="background:#cbd5e1">+</span>
+<span style="min-width:0"><span style="display:block;font-weight:600;color:#f8fafc;font-size:15px;line-height:20px">Anything else</span><span style="display:block;color:#9ca3af;font-size:13px;line-height:18px">HTTP API, OpenTelemetry or MCP</span></span>
+</div>
+
+</div>
+<p class="mono" dir="ltr" style="margin:28px 0 0;color:#9ca3af;font-size:14px">devcontinuity connect windsurf --yes   <span style="color:#8a94a6"># backs up the config first; disconnect undoes it</span></p>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="tour-h">
+<div class="wrap">
+<p class="eyebrow">A look inside</p>
+<h2 id="tour-h" class="h2" style="margin-bottom:40px">Everything your agents did, in one place.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:28px">
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/sessions.png" width="1440" height="980" alt="Sessions from every agent, filterable"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">Sessions.</strong> Every agent in one list, filtered by agent, project, outcome and date.</figcaption></figure>
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/session.png" width="1440" height="980" alt="A session's full timeline"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">Session timeline.</strong> Prompts, tool calls, output and files, with one-click continue.</figcaption></figure>
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/search.png" width="1440" height="900" alt="Full-text search across all agents"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">Search.</strong> Any prompt, answer, command or error, across every agent, in any language.</figcaption></figure>
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/agents.png" width="1440" height="1040" alt="Connected agents page"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">Connected agents.</strong> Hooks, MCP and telemetry per agent, with a previewed change.</figcaption></figure>
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/wrapped.png" width="1440" height="1100" alt="AI Coding Wrapped"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">AI Coding Wrapped.</strong> Your month or year with AI agents, as a shareable image.</figcaption></figure>
+<figure style="margin:0"><img loading="lazy" class="shot" src="images/skills.png" width="1440" height="1000" alt="Skills Shop"><figcaption style="margin-top:12px;color:#cbd5e1;font-size:15px"><strong style="color:#f8fafc">Skills Shop.</strong> 100+ verified skills and MCP servers, with install steps for ten agents.</figcaption></figure>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:40px">
+<div class="card"><h3 style="margin:0 0 6px;font:600 17px Inter,sans-serif;color:#f8fafc">Verify &amp; Triage</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">"I'm done" is tracked as a claim and checked against your real files and Git.</p></div>
+<div class="card"><h3 style="margin:0 0 6px;font:600 17px Inter,sans-serif;color:#f8fafc">Worktrees and handoffs</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Find unfinished work in Git worktrees, and export a full handoff package with RESUME.md.</p></div>
+<div class="card"><h3 style="margin:0 0 6px;font:600 17px Inter,sans-serif;color:#f8fafc">Costs, limits and backups</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Spending and usage limits per agent, compare agents honestly, and encrypted backups.</p></div>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="lang-h" style="background:#0d1220">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+<div style="flex:2 1 520px;min-width:0"><img loading="lazy" class="shot" src="images/arabic.png" width="1440" height="980" alt="DevContinuity in Arabic, right to left"></div>
+<div style="flex:1 1 300px;min-width:0;display:flex;gap:24px;align-items:center">
+<img loading="lazy" src="images/mobile.png" width="780" height="1688" alt="DevContinuity on a phone" style="width:150px;height:auto;border-radius:16px;border:1px solid #232b3b;flex-shrink:0">
+<div><p class="eyebrow">English and Arabic</p><h2 id="lang-h" style="margin:0 0 12px;font:700 28px/36px Inter,sans-serif;color:#f8fafc">Right to left, and on your phone.</h2><p style="margin:0;color:#cbd5e1">Every screen works in English and Arabic with a full right-to-left layout, from a wide monitor down to a phone.</p></div>
+</div>
+</div>
+</section>
+
+<section id="company" class="sec">
+<div class="wrap">
+<p class="eyebrow">For companies</p>
+<h2 class="h2">Host it for your whole team.</h2>
+<p class="lead" style="margin-bottom:40px">Run DevContinuity on one Linux server, or across your own AWS account. People and AI agents work together, with the controls a company needs.</p>
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start">
+<div style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div class="card"><h3 style="margin:0 0 10px;font:600 17px Inter,sans-serif;color:#f8fafc">Up in about 10 minutes</h3>
+<pre class="mono" dir="ltr" style="margin:0;background:#0b0f19;border:1px solid #232b3b;border-radius:10px;padding:16px;font-size:13px;line-height:21px;color:#cbd5e1;overflow-x:auto">git clone https://github.com/ahmadrashed1999/devcontinuity.git
+cd devcontinuity
+node scripts/server-env.mjs --domain ai.yourcompany.com \
+  --admin you@yourcompany.com
+docker compose -f docker-compose.prod.yml up -d --build</pre>
+<p style="margin:12px 0 0;color:#9ca3af;font-size:14px">Postgres, the app, a background worker and automatic HTTPS.</p></div>
+<div class="card"><h3 style="margin:0 0 10px;font:600 17px Inter,sans-serif;color:#f8fafc">Connect every computer</h3><p class="mono" dir="ltr" style="margin:0;font-size:13px;color:#cbd5e1">devcontinuity connect --server https://ai.yourcompany.com</p><p style="margin:10px 0 0;color:#9ca3af;font-size:14px">Hooks, MCP and OpenTelemetry send to the server, with summaries-only or full-transcript privacy and private project filters.</p></div>
+</div>
+<div style="flex:1 1 560px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Single sign-on</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Microsoft Entra ID, Okta, Google Workspace, OIDC or e-mail links.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Roles per department</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Admin, Manager, Member and Viewer, with approvals to the right person.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Personal API tokens</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Each person has tokens they can revoke at any time.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Inbox for people</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Decisions, reviews, tasks and mentions wait for the right person.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Remote MCP endpoint</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Agents read shared company memory at /api/mcp.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Slack, Teams, e-mail</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Notifications where your team already works.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Retention and audit</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Keep data as long as you choose; every action is audited.</span></span>
+</div>
+
+<div style="display:flex;gap:12px;padding:16px;border:1px solid #232b3b;border-radius:12px;background:#111827">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#4ade80;margin-top:2px"><path d="M20 6L9 17l-5-5"></path></svg>
+<span><strong style="display:block;color:#f8fafc;font-size:15px;line-height:22px">Your own AWS</strong><span style="color:#9ca3af;font-size:14px;line-height:21px">Postgres, S3 and KMS encryption with your own key.</span></span>
+</div>
+
+</div>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="org-h" style="background:#0d1220">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+<div style="flex:1 1 440px;min-width:0">
+<p class="eyebrow">AI organization · optional</p>
+<h2 id="org-h" class="h2">A virtual office where people and agents work as roles.</h2>
+<p class="lead">A CEO agent plans your requests, AI workers carry them out in sandbox Git worktrees, and you approve every step. A seat can be a person or an agent. Human tasks wait in the person's inbox: decisions, reviews, tasks and mentions.</p>
+</div>
+<div style="flex:1 1 520px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+<div class="card"><span style="display:inline-block;width:14px;height:14px;border-radius:9999px;background:#f0abfc;margin-bottom:10px"></span><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">People are circles</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">Presence shows online or away, and humans share chat threads with agents.</p></div>
+<div class="card"><span class="hex" style="width:16px;height:16px;background:#a5b4fc;margin-bottom:10px"></span><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Agents are hexagons</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">CLI agents run in isolated tasks per run, within autonomy limits you set.</p></div>
+<div class="card"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Budgets and kill switches</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">Department budgets, warnings, and one switch that stops every agent.</p></div>
+<div class="card"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Easy setup</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">A wizard, templates, CSV people import and a versioned YAML config with dry-run diff.</p></div>
+</div>
+</div>
+</section>
+
+<section id="companion" class="sec">
+<div class="wrap">
+<p class="eyebrow">Companion app · Windows and Android</p>
+<h2 class="h2">Your agents, in your pocket.</h2>
+<p class="lead" style="margin-bottom:40px">A small native app, written in Rust, that sits in the tray or on your phone. See what is running, answer what needs you, watch the budget, and stop everything in an emergency.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin:-16px 0 12px">
+<a class="btn" href="downloads/DevContinuity-Companion-0.2.0-setup.exe" download style="background:#5b5ff0;color:#fff"><svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8-1.2V11H3zM13 3.5L21 2v9h-8zM3 13h8v7.2L3 19zM13 13h8v9l-8-1.5z"></path></svg><span>Windows installer <span style="opacity:.8;font-weight:400">· 2.1 MB · Windows 10 and 11</span></span></a>
+<a class="btn" href="downloads/DevContinuity-Companion-0.2.0.apk" download style="border:1px solid #6b7789;color:#e5e7eb"><svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg><span>Android APK <span style="opacity:.8;font-weight:400">· 8.2 MB · Android 7+</span></span></a>
+</div>
+<p style="margin:0 0 40px;color:#9ca3af;font-size:14px;line-height:22px;max-width:720px">Not code-signed yet: Windows may show a SmartScreen warning (More info → Run anyway), and Android asks you to allow installing from your browser.</p>
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
+<div style="flex:3 1 560px;min-width:0"><img loading="lazy" class="shot" src="images/companion-wide.jpg" width="1387" height="868" alt="Companion app on Windows: tiles, sessions table and the Needs you column"></div>
+<div style="flex:2 1 320px;min-width:0;display:flex;gap:16px;justify-content:center">
+<img loading="lazy" src="images/companion-phone.png" width="1080" height="2400" alt="Companion app on Android: Live screen" style="width:46%;height:auto;border-radius:18px;border:1px solid #232b3b">
+<img loading="lazy" src="images/companion-inbox.png" width="1080" height="2400" alt="Companion app on Android: Inbox with decisions" style="width:46%;height:auto;border-radius:18px;border:1px solid #232b3b">
+</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:36px">
+<div class="card" style="padding:20px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Live</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">Agents running now, recent sessions and what each one is doing.</p></div>
+<div class="card" style="padding:20px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Inbox</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">Approve decisions and reviews with the recommended option shown.</p></div>
+<div class="card" style="padding:20px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Costs</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">This month against the cap, per department, with limit hits.</p></div>
+<div class="card" style="padding:20px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Stop all</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">One button, a confirm step, and every agent stops. Plus native notifications.</p></div>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="how-h" style="background:#0d1220">
+<div class="wrap">
+<p class="eyebrow">How it works</p>
+<h2 id="how-h" class="h2" style="margin-bottom:40px">Read-only in, one database out.</h2>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch">
+<div class="card" style="flex:1 1 200px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Your agents</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">History files, hooks, OpenTelemetry, HTTP and MCP.</p></div>
+<div aria-hidden="true" style="display:flex;align-items:center;color:#6b7789"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></div>
+<div class="card" style="flex:1 1 200px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Read-only adapters</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">A safe copy is made first. Originals are never written.</p></div>
+<div aria-hidden="true" style="display:flex;align-items:center;color:#6b7789"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></div>
+<div class="card" style="flex:1 1 200px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">One local database</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">Unified sessions in SQLite with a full-text index.</p></div>
+<div aria-hidden="true" style="display:flex;align-items:center;color:#6b7789"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></div>
+<div class="card" style="flex:1 1 200px"><h3 style="margin:0 0 6px;font:600 16px Inter,sans-serif;color:#f8fafc">Web UI, CLI, MCP</h3><p style="margin:0;color:#cbd5e1;font-size:14px;line-height:22px">You, your scripts and your agents read the same log.</p></div>
+</div>
+</div>
+</section>
+
+<section id="security" class="sec">
+<div class="wrap">
+<p class="eyebrow">Privacy and security</p>
+<h2 class="h2" style="margin-bottom:40px">Your history stays yours.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px">
+<div class="card"><h3 style="margin:0 0 8px;font:600 17px Inter,sans-serif;color:#f8fafc">Local by default</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Answers only localhost, every call needs a local token, cross-origin requests are refused.</p></div>
+<div class="card"><h3 style="margin:0 0 8px;font:600 17px Inter,sans-serif;color:#f8fafc">Originals untouched</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Agent files are read once into safe copies. Credential files are never read.</p></div>
+<div class="card"><h3 style="margin:0 0 8px;font:600 17px Inter,sans-serif;color:#f8fafc">Secrets redacted</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Before anything is stored, exported, handed off or sent to an AI provider.</p></div>
+<div class="card"><h3 style="margin:0 0 8px;font:600 17px Inter,sans-serif;color:#f8fafc">No telemetry</h3><p style="margin:0;color:#cbd5e1;font-size:15px;line-height:24px">Nothing leaves your machine unless you turn on an AI provider or a cloud backup.</p></div>
+</div>
+<p style="margin:24px 0 0;color:#9ca3af;font-size:15px">Company servers add single sign-on, per-person tokens, audit, data retention, per-person export and delete, and encryption with your own KMS key. <a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/docs/SECURITY-OVERVIEW.md">Read the security overview</a>.</p>
+</div>
+</section>
+
+<section id="video" class="sec" aria-labelledby="video-h">
+<div class="wrap">
+<p class="eyebrow">Watch</p>
+<h2 id="video-h" class="h2" style="margin-bottom:32px">See it in two minutes.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:24px">
+<figure style="margin:0"><video controls preload="metadata" playsinline style="display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;border:1px solid #232b3b"><source src="videos/DevContinuity-en.mp4" type="video/mp4"></video><figcaption style="margin-top:10px;color:#cbd5e1;font-size:15px">English</figcaption></figure>
+<figure style="margin:0"><video controls preload="metadata" playsinline style="display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;border:1px solid #232b3b"><source src="videos/DevContinuity-ar.mp4" type="video/mp4"></video><figcaption style="margin-top:10px;color:#cbd5e1;font-size:15px">Arabic</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section id="start" class="sec" style="background:#0d1220">
+<div class="wrap">
+<p class="eyebrow">Get started</p>
+<h2 class="h2" style="margin-bottom:40px">Pick how you want to run it.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px">
+<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="margin:0;font:600 19px Inter,sans-serif;color:#f8fafc">On your computer</h3><p style="margin:0;color:#9ca3af;font-size:14px">Node.js 22.5+ and Git. Opens at localhost:3210.</p><pre class="mono" dir="ltr" style="margin:0;background:#0b0f19;border:1px solid #232b3b;border-radius:10px;padding:14px;font-size:12.5px;line-height:20px;color:#cbd5e1;overflow-x:auto">npm install -g \
+  github:ahmadrashed1999/devcontinuity
+devcontinuity</pre></div>
+<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="margin:0;font:600 19px Inter,sans-serif;color:#f8fafc">From source</h3><p style="margin:0;color:#9ca3af;font-size:14px">On Windows, add a tray icon with npm run tray.</p><pre class="mono" dir="ltr" style="margin:0;background:#0b0f19;border:1px solid #232b3b;border-radius:10px;padding:14px;font-size:12.5px;line-height:20px;color:#cbd5e1;overflow-x:auto">git clone …/devcontinuity.git
+npm install &amp;&amp; npm run setup
+npm run build &amp;&amp; npm run app</pre></div>
+<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="margin:0;font:600 19px Inter,sans-serif;color:#f8fafc">For a company</h3><p style="margin:0;color:#9ca3af;font-size:14px">One Linux server with Docker, or your AWS account.</p><pre class="mono" dir="ltr" style="margin:0;background:#0b0f19;border:1px solid #232b3b;border-radius:10px;padding:14px;font-size:12.5px;line-height:20px;color:#cbd5e1;overflow-x:auto">docker compose \
+  -f docker-compose.prod.yml \
+  up -d --build</pre></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:20px">
+<a href="#video" class="card" style="text-decoration:none;display:flex;gap:14px;align-items:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#a5b4fc"><path d="M5 3l14 9-14 9V3z"></path></svg><span><strong style="display:block;color:#f8fafc">Videos, 2 minutes each</strong><span style="color:#9ca3af;font-size:14px">English and Arabic</span></span></a>
+<a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/docs/guide/index.html" class="card" style="text-decoration:none;display:flex;gap:14px;align-items:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#a5b4fc"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg><span><strong style="display:block;color:#f8fafc">Illustrated user guide</strong><span style="color:#9ca3af;font-size:14px">Personal, company setup, daily use</span></span></a>
+<a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/docs/USAGE.md" class="card" style="text-decoration:none;display:flex;gap:14px;align-items:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#a5b4fc"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"></path></svg><span><strong style="display:block;color:#f8fafc">Docs</strong><span style="color:#9ca3af;font-size:14px">Usage, self-hosting, architecture</span></span></a>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="cta-h">
+<div class="wrap" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:20px">
+<h2 id="cta-h" class="h2" style="margin:0;max-width:760px">Give every agent the same memory.</h2>
+<p class="lead" style="text-align:center">Free and open source under the MIT license. Contributions welcome, especially adapters for more agents.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+<a class="btn" href="#start" style="background:#5b5ff0;color:#fff">Get started</a>
+<a class="btn" href="https://github.com/ahmadrashed1999/devcontinuity" style="border:1px solid #6b7789;color:#e5e7eb">Star on GitHub</a>
+</div>
+</div>
+</section>
+
+<footer style="border-top:1px solid #232b3b;padding:32px 0">
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;color:#9ca3af;font-size:14px">
+<span>© 2026 Ahmad Albarghash · MIT license</span>
+<nav aria-label="Footer" style="display:flex;gap:24px;flex-wrap:wrap">
+<a href="https://github.com/ahmadrashed1999/devcontinuity" style="color:#cbd5e1;text-decoration:none">GitHub</a>
+<a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/CHANGELOG.md" style="color:#cbd5e1;text-decoration:none">Changelog</a>
+<a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/SECURITY.md" style="color:#cbd5e1;text-decoration:none">Security</a>
+<a href="https://github.com/ahmadrashed1999/devcontinuity/blob/main/CONTRIBUTING.md" style="color:#cbd5e1;text-decoration:none">Contributing</a>
+<a href="ar/" lang="ar" style="color:#cbd5e1;text-decoration:none;font-family:Tajawal,Inter,sans-serif">العربية</a>
+</nav>
+</div>
+</footer>
+</div>
+</body>
+</html>

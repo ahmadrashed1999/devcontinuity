@@ -1,0 +1,8 @@
+AddType application/vnd.android.package-archive .apk
+AddType video/mp4 .mp4
+<IfModule mod_headers.c>
+<FilesMatch "\.(apk|exe)$">
+  Header set Content-Disposition attachment
+</FilesMatch>
+</IfModule>
+RedirectMatch 404 /\.git
