@@ -6,26 +6,19 @@ All notable changes to DevContinuity are listed here. The format follows
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-17
+
 ### Added
 
+- **Landing page and guide on GitHub Pages:** a `pages` workflow deploys `site/` (English and
+  Arabic) with the illustrated guide under `/guide/`; CI now also runs on macOS and pins Node
+  22.14.0.
 - **Host it on any server:** `docker-compose.prod.yml` (Postgres, web, worker and Caddy with
   automatic HTTPS), `scripts/server-env.mjs` to write `.env` with strong random secrets (it never
   overwrites an existing one), and the guide [docs/SELF-HOST.md](docs/SELF-HOST.md) (sign-in,
   connecting computers, updates, backups, troubleshooting).
 - Server-mode home page: when a company has no agent work yet, it shows the two commands that
   connect a computer and a button that opens the token form with **Connector** already chosen.
-
-### Fixed
-
-- Email sign-in links failed with "Cross-origin request rejected": `Referrer-Policy: no-referrer`
-  made browsers post the confirm form with `Origin: null`. It is now `same-origin`.
-- The people CSV import refused anyone whose manager had an account but no seat (usually the admin
-  doing the import). The person is now imported with a warning and no reporting line.
-- After the setup wizard, the sidebar now shows the company name and the Organization section
-  without a reload.
-- Server mode no longer shows personal-only text: the "Local-first" footer, the Import Center
-  prompt on an empty home page, and "on this PC" in the AI providers help.
-- Setup, Inbox and Sign in pages have proper browser tab titles.
 
 - **Enterprise readiness (Phase 7):**
   - **Encryption with a customer-managed KMS key** in `infra/aws`: one key (yearly rotation)
@@ -218,6 +211,16 @@ All notable changes to DevContinuity are listed here. The format follows
   teammates"), so a chain such as Content Writer → Designer → Ads Manager builds on each step.
 
 ### Fixed
+
+- Email sign-in links failed with "Cross-origin request rejected": `Referrer-Policy: no-referrer`
+  made browsers post the confirm form with `Origin: null`. It is now `same-origin`.
+- The people CSV import refused anyone whose manager had an account but no seat (usually the admin
+  doing the import). The person is now imported with a warning and no reporting line.
+- After the setup wizard, the sidebar now shows the company name and the Organization section
+  without a reload.
+- Server mode no longer shows personal-only text: the "Local-first" footer, the Import Center
+  prompt on an empty home page, and "on this PC" in the AI providers help.
+- Setup, Inbox and Sign in pages have proper browser tab titles.
 
 - A repeated notification with the same de-duplication key is no longer sent to Slack, Teams or
   email again.

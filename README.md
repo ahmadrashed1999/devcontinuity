@@ -100,9 +100,10 @@ New here? Read the **[usage guide](docs/USAGE.md)**: it walks through the first 
   [Watch in English](https://github.com/ahmadrashed1999/devcontinuity/releases/download/v2.1.1/DevContinuity-en.mp4) ·
   [شاهد بالعربية](https://github.com/ahmadrashed1999/devcontinuity/releases/download/v2.1.1/DevContinuity-ar.mp4)
 - **Illustrated user guide:** personal install, hosting it for a company, setup, roles, connecting
-  computers, daily use, backups and troubleshooting. [English](docs/guide/index.html) ·
-  [العربية](docs/guide/ar/index.html). GitHub shows these pages as code; download one and open it in
-  your browser to read it.
+  computers, daily use, backups and troubleshooting.
+  [English](https://ahmadrashed1999.github.io/devcontinuity/guide/) ·
+  [العربية](https://ahmadrashed1999.github.io/devcontinuity/guide/ar/)
+  (source in [docs/guide](docs/guide/index.html) if the site is not deployed yet).
 
 ---
 

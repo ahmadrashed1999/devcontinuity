@@ -8,7 +8,8 @@ Where DevContinuity is going. Ideas and help are welcome: open an issue, or pick
 - One local log for every agent: Claude Code, Codex, OpenCode, Antigravity, Cline/Roo/Kilo, Copilot
   Chat, Continue, Cursor, Aider, Zed, ChatGPT and Claude.ai exports, plus live capture for Gemini CLI,
   Cursor, Windsurf, Qwen Code, Copilot CLI, Kiro and anything that can send HTTP.
-- `npx devcontinuity` one-command install.
+- One-command install from GitHub: `npx github:ahmadrashed1999/devcontinuity`
+  (`npx devcontinuity` becomes the command once the package is published to npm).
 - Automatic handoff when an agent hits its usage limit, with one-click continue in another agent.
 - Shared memory across agents (`project_context` / `log_summary` MCP tools).
 - AI Coding Wrapped, agent comparison, Skills Shop, review-before-sharing, English and Arabic.
@@ -37,8 +38,8 @@ Small, well-scoped tasks with tests to copy from. Each has a ready `gh` command 
 | 2 | Show the Wrapped share card in the page as a preview before download | `src/components/dc/wrapped-share.tsx` |
 | 3 | "Copy as Markdown" for a session timeline | `src/components/dc/session-timeline.tsx` |
 | 4 | Add a fixture test for an Aider history with `/undo` and `/run` | `tests/agents.test.ts`, `src/server/adapters/aider.ts` |
-| 6 | Linux terminal: support `wezterm` and `foot` in the launcher | `src/server/agents/launcher.ts` (`POSIX_TERMINALS`) |
-| 7 | Keyboard shortcut `/` to focus the search box | `src/components/dc/shell.tsx` |
+| 5 | Linux terminal: support `wezterm` and `foot` in the launcher | `src/server/agents/launcher.ts` (`POSIX_TERMINALS`) |
+| 6 | Keyboard shortcut `/` to focus the search box | `src/components/dc/shell.tsx` |
 
 ## Creating the issues (for the maintainer)
 
